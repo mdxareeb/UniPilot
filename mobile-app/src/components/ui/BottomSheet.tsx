@@ -147,6 +147,8 @@ export function BottomSheet({
           </View>
           <ScrollView
             showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
             contentContainerStyle={[
               {
                 paddingHorizontal: theme.spacing.xl,
