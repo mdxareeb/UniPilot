@@ -749,3 +749,20 @@ Re-run/verify locally:
 wsl -d kali-linux -u root -e sh -c "cd /mnt/c/.../unipilot/backend && supabase db reset"
 npm run seed:qa                     # from the repo root
 ```
+
+## Desk Companion (Phase 1)
+
+The bare-ESP32 desk integration has three service-side tables and no direct
+client writes to its token/session surfaces.
+
+| Piece | Decision |
+| --- | --- |
+| `desk_devices` | One row per board; `device_uid` is globally unique. Owner SELECT/UPDATE/DELETE; UPDATE is column-granted to `name`, `auto_focus_enabled`, `dnd_enabled`, `focus_minutes`, `break_minutes`. Pairing remains service-side. |
+| `device_tokens` | Only SHA-256 hashes and an 8-character display prefix. No API-role grants or policies; service-role only. Pairing rotates the board's previous active token atomically. |
+| `focus_sessions` | Owner SELECT only; all writes are service-side. `client_session_uuid` is unique per user for idempotent ESP32/phone retries; a partial unique index permits at most one `active` session per user. |
+| Owner guards | Token/device ownership, and session device/subject/task links, are enforced by triggers so a service-side mistake cannot cross users. |
+| Device summary | `public.device_summary(device_id)` returns settings, next task/exam deadline (profile-timezone today), urgency and today's pending count in one tiny JSON payload. `public.focus_today_minutes(user_id)` returns completed minutes for today. Both are service-role only. |
+| Pairing RPC | `public.pair_desk_device(...)` upserts the board by global UID, revokes old tokens and inserts the new hash in one transaction; a UID owned by another account returns a conflict, never a transfer. |
+| Device API | `GET /api/device/summary` and `POST /api/device/sessions` authenticate with `X-Device-Token` (SHA-256 lookup, 401 for unknown/revoked, 429 for summary polling inside 10 s). Session user/device ids come only from the token. |
+| Mobile API | `GET /api/mobile/device`, `POST /api/mobile/device/pair`, `PATCH/DELETE /api/mobile/device/{id}` and `POST /api/mobile/focus/sessions` use the Bearer + onboarding gate; foreign/missing ids are indistinguishable 404s. Pairing returns the plaintext token exactly once. |
+| Proof | `backend/supabase/qa/desk-companion-schema-check.sql` (rolled back) proves global UID uniqueness, column grants, token/session ACLs, link guards and one-active-session. `frontend/tests/qa/desk-companion.spec.ts` proves hashing, rotation, revocation, summary size/urgency/rate limit, session idempotency, one-active behavior, foreign IDOR and focus-minute aggregation. |

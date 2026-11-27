@@ -160,6 +160,9 @@ The hosted project is production.
 | `20261123091826_study_chat_search_subject.sql` | `search_document_chunks` gains the optional `p_subject_id` filter on both keyword and vector branches |
 | `20261123092242_study_chat_recent_fallback.sql` | `recent_document_chunks`: up to 8 newest chunks, newest document first, filtered by document/subject, `match_kind='recent'` |
 | `qa/study-chat-schema-check.sql` | Rolled-back SQL proof of the Ask AI contract (scope guard/CHECK, owner RLS, service-only messages, grants, subject-scoped search and recency) |
+| `20261127090000_desk_companion_tables.sql` | Desk Companion boards, hashed device tokens and focus sessions: global UID uniqueness, owner-only settings, column-granted updates, one-active-session, and link/owner guards |
+| `20261127090500_desk_companion_rpcs.sql` | Service-only atomic `pair_desk_device`, tiny `device_summary` and `focus_today_minutes` RPCs |
+| `qa/desk-companion-schema-check.sql` | Rolled-back SQL proof of Desk Companion RLS/column grants, token/session ACLs, owner guards and one-active-session |
 | `qa/google-calendar-schema-check.sql` | Rolled-back SQL proof of the Google Calendar contract (RLS isolation, state table unreachable, calendar defaults, provenance/export-id locks, disconnect semantics) |
 | `qa/whatsapp-group-sync-ingest-check.sql` | Rolled-back SQL proof of the ingest RPCs (active-only, replay no-op, ids-only jobs, owner scoping, grants) |
 | `qa/whatsapp-group-sync-pairing-check.sql` | Rolled-back SQL proof of the pairing RPCs (phone sanitising and rejection, ciphertext at rest, code expiry, clear, grants) |

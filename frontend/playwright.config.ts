@@ -305,6 +305,15 @@ export default defineConfig({
       },
     },
     {
+      // Desk Companion Phase 1: hashed device tokens, summary/session
+      // idempotency, one-active-session, cross-user IDOR and RLS/column grants.
+      name: "qa-desk-companion",
+      testMatch: /desk-companion\.spec\.ts/,
+      workers: 1,
+      timeout: 120_000,
+      dependencies: ["qa-auth-setup", "qa-onboarding", "qa-mobile-file-tools"],
+    },
+    {
       // Task 19.x — the assistant chat UI. C1 ships the pure frame
       // vocabulary/parser/reducer; later C tasks add the live panel cases.
       // It runs after the assistant backend pass whose contract it consumes
@@ -493,6 +502,7 @@ export default defineConfig({
         "qa-assistant-backend",
         "qa-mobile-chat",
         "qa-mobile-file-tools",
+        "qa-desk-companion",
         "qa-assistant-ui",
         "qa-jobs-runner",
         "qa-whatsapp-security",

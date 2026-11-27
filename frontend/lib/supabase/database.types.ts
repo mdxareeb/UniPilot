@@ -210,6 +210,92 @@ export type Database = {
         }
         Relationships: []
       }
+      desk_devices: {
+        Row: {
+          auto_focus_enabled: boolean
+          break_minutes: number
+          created_at: string
+          device_uid: string
+          dnd_enabled: boolean
+          firmware_version: string | null
+          focus_minutes: number
+          id: string
+          last_seen_at: string | null
+          name: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          auto_focus_enabled?: boolean
+          break_minutes?: number
+          created_at?: string
+          device_uid: string
+          dnd_enabled?: boolean
+          firmware_version?: string | null
+          focus_minutes?: number
+          id?: string
+          last_seen_at?: string | null
+          name?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          auto_focus_enabled?: boolean
+          break_minutes?: number
+          created_at?: string
+          device_uid?: string
+          dnd_enabled?: boolean
+          firmware_version?: string | null
+          focus_minutes?: number
+          id?: string
+          last_seen_at?: string | null
+          name?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      device_tokens: {
+        Row: {
+          created_at: string
+          device_id: string
+          id: string
+          last_used_at: string | null
+          revoked_at: string | null
+          token_hash: string
+          token_prefix: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          device_id: string
+          id?: string
+          last_used_at?: string | null
+          revoked_at?: string | null
+          token_hash: string
+          token_prefix: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          device_id?: string
+          id?: string
+          last_used_at?: string | null
+          revoked_at?: string | null
+          token_hash?: string
+          token_prefix?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "device_tokens_device_id_fkey"
+            columns: ["device_id"]
+            isOneToOne: false
+            referencedRelation: "desk_devices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       document_chunks: {
         Row: {
           chunk_index: number
@@ -417,6 +503,73 @@ export type Database = {
             columns: ["subject_id"]
             isOneToOne: false
             referencedRelation: "subjects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      focus_sessions: {
+        Row: {
+          actual_minutes: number | null
+          client_session_uuid: string
+          device_id: string | null
+          ended_at: string | null
+          id: string
+          planned_minutes: number
+          started_at: string
+          status: string
+          subject_id: string | null
+          task_id: string | null
+          trigger_source: string
+          user_id: string
+        }
+        Insert: {
+          actual_minutes?: number | null
+          client_session_uuid: string
+          device_id?: string | null
+          ended_at?: string | null
+          id?: string
+          planned_minutes: number
+          started_at: string
+          status: string
+          subject_id?: string | null
+          task_id?: string | null
+          trigger_source: string
+          user_id: string
+        }
+        Update: {
+          actual_minutes?: number | null
+          client_session_uuid?: string
+          device_id?: string | null
+          ended_at?: string | null
+          id?: string
+          planned_minutes?: number
+          started_at?: string
+          status?: string
+          subject_id?: string | null
+          task_id?: string | null
+          trigger_source?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "focus_sessions_device_id_fkey"
+            columns: ["device_id"]
+            isOneToOne: false
+            referencedRelation: "desk_devices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "focus_sessions_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "subjects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "focus_sessions_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
             referencedColumns: ["id"]
           },
         ]
@@ -1569,6 +1722,7 @@ export type Database = {
         Args: { p_user_id: string }
         Returns: undefined
       }
+      device_summary: { Args: { p_device_id: string }; Returns: Json }
       enqueue_gcal_sync: { Args: { p_user_id: string }; Returns: boolean }
       enqueue_raw_message_extraction: {
         Args: { p_message_id: string; p_user_id: string }
@@ -1604,6 +1758,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      focus_today_minutes: { Args: { p_user_id: string }; Returns: number }
       get_google_credentials: {
         Args: { p_key: string; p_user_id: string }
         Returns: {
@@ -1661,6 +1816,17 @@ export type Database = {
           status: string
           whatsapp_msg_id: string
         }[]
+      }
+      pair_desk_device: {
+        Args: {
+          p_device_uid: string
+          p_firmware_version: string
+          p_name: string
+          p_token_hash: string
+          p_token_prefix: string
+          p_user_id: string
+        }
+        Returns: string
       }
       purge_expired_raw_messages: {
         Args: { p_retention_days?: number; p_user_id?: string }

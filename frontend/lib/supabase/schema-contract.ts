@@ -208,3 +208,46 @@ export type EventsHaveGoogleEvent = Assert<
   HasKey<Row<"events">, "google_event_id">
 >;
 
+/* Desk Companion: the hardware pairing, device-token and focus-session
+ * contract. A regeneration that drops one of these fails tsc. */
+type DeskTable = "desk_devices" | "device_tokens" | "focus_sessions";
+
+export type DeskTablesPresent = Assert<
+  Exclude<DeskTable, keyof PublicTables> extends never ? true : false
+>;
+
+type DeskRow<T extends DeskTable> = PublicTables[T]["Row"];
+
+export type DeskDevicesHaveUid = Assert<
+  HasKey<DeskRow<"desk_devices">, "device_uid">
+>;
+export type DeskDevicesHaveFocusMinutes = Assert<
+  HasKey<DeskRow<"desk_devices">, "focus_minutes">
+>;
+export type DeskDevicesHaveBreakMinutes = Assert<
+  HasKey<DeskRow<"desk_devices">, "break_minutes">
+>;
+export type DeskDevicesHaveAutoFocus = Assert<
+  HasKey<DeskRow<"desk_devices">, "auto_focus_enabled">
+>;
+export type DeskDevicesHaveDnd = Assert<
+  HasKey<DeskRow<"desk_devices">, "dnd_enabled">
+>;
+export type DeviceTokensHaveHash = Assert<
+  HasKey<DeskRow<"device_tokens">, "token_hash">
+>;
+export type DeviceTokensHavePrefix = Assert<
+  HasKey<DeskRow<"device_tokens">, "token_prefix">
+>;
+export type DeviceTokensHaveRevokedAt = Assert<
+  HasKey<DeskRow<"device_tokens">, "revoked_at">
+>;
+export type FocusSessionsHaveClientUuid = Assert<
+  HasKey<DeskRow<"focus_sessions">, "client_session_uuid">
+>;
+export type FocusSessionsHaveTrigger = Assert<
+  HasKey<DeskRow<"focus_sessions">, "trigger_source">
+>;
+export type FocusSessionsHaveStatus = Assert<
+  HasKey<DeskRow<"focus_sessions">, "status">
+>;
