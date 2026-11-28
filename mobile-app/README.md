@@ -54,7 +54,8 @@ modules are Jest-tested.
 - The device token is minted once by `POST /api/mobile/device/pair`, written
   over the bonded BLE link, and never stored on the phone.
 - Native changes mean a fresh dev client/APK is required; Expo Go cannot load
-  BLE or DND.
+  BLE or DND. Just Works pairing has no MITM protection: set the board up in a
+  private place and unpair if a duplicate `UniPilot-XXXXXX` appears.
 
 ## Commands (repo root)
 

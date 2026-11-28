@@ -250,7 +250,9 @@ export function PairDeskSheet({
         <>
           <Notice>
             Put the board in setup mode: hold BOOT for 5 seconds until the onboard
-            LED blinks, then release. Keep it close to the phone.
+            LED blinks, then release. Keep it close to the phone, and set it up
+            somewhere private — Bluetooth pairing can&apos;t verify the board&apos;s
+            identity.
           </Notice>
 
           {scanning ? (

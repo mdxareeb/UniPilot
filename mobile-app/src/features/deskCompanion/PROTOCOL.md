@@ -18,9 +18,14 @@ Service `7d9f0001-2c4a-4b8e-9f1a-6a2f0c3b5d10`.
 | Info | `0007` | board → phone | read | UID, name, firmware, provisioned/Wi-Fi flags |
 
 All non-info writes/notifications require an encrypted link. The board's
-characteristics are `WRITE_ENC` / `READ_ENC` / `NOTIFY_ENC`, so the first
-access triggers Android's Just Works bonding prompt. The app tells the person
-to accept it; it never bypasses pairing.
+characteristics are `WRITE_ENC` / `READ_ENC`, and state/provision notifications
+are only sent after the peer link is encrypted, so the first access triggers
+Android's Just Works bonding prompt. The app tells the person to accept it; it
+never bypasses pairing.
+
+Just Works has no man-in-the-middle protection. Set the board up somewhere
+private, choose the expected `UniPilot-XXXXXX` signal, and unpair at once if a
+second board ever appears with the same name.
 
 The board advertises the service UUID and the local name `UniPilot-XXXXXX`,
 where `XXXXXX` is the six uppercase hex characters after `UP-` in its UID.

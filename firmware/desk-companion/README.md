@@ -83,7 +83,8 @@ BLE advertises while idle.
 
 - Sensitive characteristics require an encrypted link; the board enables LE
   Secure Connections with Just Works bonding (`mitm=false`). Bond keys and BLE
-  bonds live in NVS.
+  bonds live in NVS. Just Works has no MITM protection, so provision in a
+  private place and unpair if a duplicate `UniPilot-XXXXXX` appears.
 - The device token is stored in NVS in plaintext (bare ESP32, no NVS-encryption
   partition). Physical access to the board equals token access; unpairing on
   the phone revokes it server-side.
