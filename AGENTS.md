@@ -21,6 +21,11 @@
   evidence about real WhatsApp, and live verification needs a spare number (see
   `whatsapp-bridge/README.md`). Baileys is unofficial: account restrictions are
   possible, so never test with a personal number.
+- `firmware/desk-companion/` — the bare-ESP32 Desk Companion firmware
+  (PlatformIO + Arduino core 2.x + NimBLE). BLE setup, Wi-Fi, device-token API,
+  focus timer, LED/BOOT button. Protocol:
+  `mobile-app/src/features/deskCompanion/PROTOCOL.md`; build/flash:
+  `firmware/desk-companion/README.md`.
 - Root scripts orchestrate the workspaces:
   `npm run dev` = the one-command local environment (`scripts/start-env.mjs`:
   WSL/Docker → Presenton → Supabase → worker → Next; `npm run dev:web` is Next
