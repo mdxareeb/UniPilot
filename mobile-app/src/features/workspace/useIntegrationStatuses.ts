@@ -3,6 +3,11 @@ import { useFocusEffect } from "expo-router";
 
 import { isGcalApiConfigured, gcalApi } from "@/features/googleCalendar/gcalClient";
 import { isApiConfigured, whatsappApi } from "@/features/whatsappGroups/client";
+import { deskApi, isDeskApiConfigured } from "@/features/deskCompanion/client";
+import {
+  deskIntegrationStatus,
+  type DeskIntegrationStatus,
+} from "@/features/deskCompanion/deskValues";
 import type {
   GoogleStatus,
   WhatsAppStatus,
@@ -11,6 +16,7 @@ import type {
 export type IntegrationStatuses = {
   whatsapp: WhatsAppStatus | null;
   google: GoogleStatus | null;
+  desk: DeskIntegrationStatus | null;
   /** One clock for every relative timestamp on the screen. */
   checkedAt: number;
 };
@@ -23,6 +29,7 @@ export type IntegrationStatuses = {
 export function useIntegrationStatuses(): IntegrationStatuses {
   const [whatsapp, setWhatsapp] = useState<WhatsAppStatus | null>(null);
   const [google, setGoogle] = useState<GoogleStatus | null>(null);
+  const [desk, setDesk] = useState<DeskIntegrationStatus | null>(null);
   const [checkedAt, setCheckedAt] = useState(0);
 
   useFocusEffect(
@@ -87,11 +94,28 @@ export function useIntegrationStatuses(): IntegrationStatuses {
           });
       }
 
+      if (!isDeskApiConfigured) {
+        setDesk(deskIntegrationStatus(null, { configured: false }));
+      } else {
+        void deskApi
+          .getSnapshot()
+          .then((snapshot) => {
+            if (!active) return;
+            setDesk(deskIntegrationStatus(snapshot, { configured: true }));
+          })
+          .catch(() => {
+            if (!active) return;
+            setDesk(
+              deskIntegrationStatus(null, { configured: true, error: true }),
+            );
+          });
+      }
+
       return () => {
         active = false;
       };
     }, []),
   );
 
-  return { whatsapp, google, checkedAt };
+  return { whatsapp, google, desk, checkedAt };
 }

@@ -40,10 +40,10 @@ export default function HomeScreen() {
   const router = useRouter();
   const { profile } = useAuth();
   const counts = useWorkspaceCounts();
-  const { whatsapp, google, checkedAt } = useIntegrationStatuses();
+  const { whatsapp, google, desk, checkedAt } = useIntegrationStatuses();
   const [planned, setPlanned] = useState<PlannedItem | null>(null);
 
-  const context = { whatsapp, google };
+  const context = { whatsapp, google, desk };
   const timeZone = profile?.timezone ?? "UTC";
   const indexedLabel = indexedFilesLabel(counts.indexedDocs);
 

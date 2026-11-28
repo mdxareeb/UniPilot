@@ -26,6 +26,7 @@ const context: IntegrationStatusContext = {
     status: "connected",
     lastSyncedAt: null,
   },
+  desk: null,
 };
 
 describe("HOME_TOOL_GROUPS", () => {
@@ -61,7 +62,10 @@ describe("HOME_TOOL_GROUPS", () => {
       "pdf-utils",
       "materials",
     ]);
-    expect(liveTools(studyTools).map((item) => item.id)).toEqual(["ask-ai"]);
+    expect(liveTools(studyTools).map((item) => item.id)).toEqual([
+      "ask-ai",
+      "focus",
+    ]);
     expect(fileTools.items).toHaveLength(4);
     expect(studyTools.items).toHaveLength(2);
   });
@@ -79,7 +83,9 @@ describe("home group pills", () => {
   });
 
   it("says Set up when nothing is connected", () => {
-    expect(integrationGroupPill({ whatsapp: null, google: null })).toBe("Set up");
+    expect(integrationGroupPill({ whatsapp: null, google: null, desk: null })).toBe(
+      "Set up",
+    );
   });
 });
 

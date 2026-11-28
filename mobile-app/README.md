@@ -35,6 +35,26 @@ live in one**; RLS is the authority.
 | `EXPO_PUBLIC_SUPABASE_ANON_KEY` | The public anon key (never the service-role key) |
 | `EXPO_PUBLIC_ALLOW_CLEARTEXT` | Dev/preview only: allow HTTP to a local server; set by the `preview` EAS profile, unset for production |
 | `EXPO_PUBLIC_API_BASE_URL` | The UniPilot web server for the WhatsApp groups screen (Bearer API). Local: `http://127.0.0.1:3000` with `adb reverse tcp:3000 tcp:3000` and cleartext on; production: the HTTPS origin. Unset, the screen says it is not connected. |
+| `EXPO_PUBLIC_DESK_API_BASE_URL` | The address written to the ESP32 during setup; prefilled in the pairing sheet and editable there. Falls back to `EXPO_PUBLIC_API_BASE_URL`. Local hotspot/LAN HTTP is allowed only for private hosts. |
+
+## Desk Companion (Phase 2)
+
+Routes: `/desk-companion` (pairing, settings, proximity) and `/tools/focus`
+(the phone-side Pomodoro). The BLE contract lives in
+`src/features/deskCompanion/PROTOCOL.md`; the pure timer/protocol/proximity
+modules are Jest-tested.
+
+- `react-native-ble-plx` 3.5.1 runs on the New Architecture; the prebuild
+  plugin adds `BLUETOOTH_SCAN` (`neverForLocation`), `BLUETOOTH_CONNECT`, the
+  legacy Bluetooth/location permissions capped at API 30, and
+  `ACCESS_NOTIFICATION_POLICY`. `RECORD_AUDIO` is removed.
+- `modules/dnd-control` is a local Expo module: Priority-only DND with
+  save/restore of the previous interruption filter. It degrades to "unavailable"
+  in Expo Go and without Notification Policy Access.
+- The device token is minted once by `POST /api/mobile/device/pair`, written
+  over the bonded BLE link, and never stored on the phone.
+- Native changes mean a fresh dev client/APK is required; Expo Go cannot load
+  BLE or DND.
 
 ## Commands (repo root)
 

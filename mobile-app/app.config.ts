@@ -31,6 +31,16 @@ const plugins: NonNullable<ExpoConfig["plugins"]> = [
     },
   ],
   [
+    "react-native-ble-plx",
+    {
+      isBackgroundEnabled: false,
+      neverForLocation: true,
+      bluetoothAlwaysPermission:
+        "Allow UniPilot to connect to your Desk Companion.",
+    },
+  ],
+  "./plugins/withDeskPermissions",
+  [
     "expo-splash-screen",
     {
       backgroundColor: "#131316",
@@ -67,7 +77,7 @@ const config: ExpoConfig = {
     package: "com.unipilot.app",
     // Camera capture for Image to PDF. Media selection uses the system photo
     // picker; microphone is explicitly blocked by the image-picker plugin.
-    permissions: ["CAMERA"],
+    permissions: ["CAMERA", "ACCESS_NOTIFICATION_POLICY"],
     adaptiveIcon: {
       backgroundColor: "#E6F4FE",
       foregroundImage: "./assets/images/android-icon-foreground.png",

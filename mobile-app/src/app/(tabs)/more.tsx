@@ -116,7 +116,7 @@ export default function MoreScreen() {
   const theme = useTheme();
   const { user, profile, profileError, signOut, saveProfile } = useAuth();
   const counts = useWorkspaceCounts();
-  const { whatsapp, google, checkedAt } = useIntegrationStatuses();
+  const { whatsapp, google, desk, checkedAt } = useIntegrationStatuses();
   const [health, setHealth] = useState<ApiHealth | null>(null);
   const [healthBusy, setHealthBusy] = useState(false);
   const [aiScope, setAiScope] = useState<AiScopeMode>("all");
@@ -406,11 +406,11 @@ export default function MoreScreen() {
       <MotionEnter index={4}>
         <AccordionSection
           title="Connected accounts & sync"
-          subtitle="WhatsApp, Google Calendar and reserved providers"
+          subtitle="WhatsApp, Google Calendar, your desk and reserved providers"
           icon={<Plug size={18} color={theme.colors.foreground} />}
         >
           <IntegrationRows
-            context={{ whatsapp, google }}
+            context={{ whatsapp, google, desk }}
             checkedAt={checkedAt}
             timeZone={profile?.timezone ?? "UTC"}
             onPlanned={setPlanned}

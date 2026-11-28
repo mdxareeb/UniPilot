@@ -1,5 +1,6 @@
 import type { GroupSyncState } from "@/features/whatsappGroups/types";
 import type { StatusTone } from "@/components/ui/StatusPill";
+import type { DeskIntegrationStatus } from "@/features/deskCompanion/deskValues";
 
 /** Registry icons are keys; the screen maps them to components. */
 export type RegistryIcon =
@@ -22,7 +23,7 @@ export type ToolDefinition = {
   description: string;
   icon: RegistryIcon;
   /** Present only for live tools. */
-  route?: "/materials";
+  route?: "/materials" | "/tools/focus";
   status: "live" | "planned";
   /** Which live count the card should show, if any. */
   badge?: "materials";
@@ -47,7 +48,8 @@ export const TOOLS_REGISTRY: readonly ToolDefinition[] = [
     name: "Focus Workspace",
     description: "Pomodoro and the ESP32 desk companion.",
     icon: "focus",
-    status: "planned",
+    route: "/tools/focus",
+    status: "live",
   },
 ] as const;
 
@@ -65,6 +67,7 @@ export type WhatsAppStatus = {
 export type IntegrationStatusContext = {
   whatsapp: WhatsAppStatus | null;
   google: GoogleStatus | null;
+  desk: DeskIntegrationStatus | null;
 };
 
 export type IntegrationStatus = {
@@ -79,7 +82,7 @@ export type IntegrationDefinition = {
   description: string;
   icon: RegistryIcon;
   statusResolver: (context: IntegrationStatusContext) => IntegrationStatus;
-  route?: "/whatsapp-groups" | "/google-calendar";
+  route?: "/whatsapp-groups" | "/google-calendar" | "/desk-companion";
   /** Relative timestamp shown on the row, when the integration can provide one. */
   lastSyncedAt?: (context: IntegrationStatusContext) => string | null;
 };
@@ -104,6 +107,27 @@ function googleStatus(context: IntegrationStatusContext): IntegrationStatus {
       return { label: "Needs reconnect", tone: "danger" };
     default:
       return { label: "Not linked", tone: "outline" };
+  }
+}
+
+function deskCompanionStatus(
+  context: IntegrationStatusContext,
+): IntegrationStatus {
+  const desk = context.desk;
+  if (!desk || !desk.configured) {
+    return { label: "Not available", tone: "planned" };
+  }
+  switch (desk.state) {
+    case "connected":
+      return { label: "Connected", tone: "solid" };
+    case "not_paired":
+      return { label: "Not paired", tone: "outline" };
+    case "offline":
+      return { label: "Offline", tone: "outline" };
+    case "error":
+      return { label: "Needs attention", tone: "danger" };
+    default:
+      return { label: "Unknown", tone: "outline" };
   }
 }
 
@@ -152,7 +176,9 @@ export const INTEGRATIONS_REGISTRY: readonly IntegrationDefinition[] = [
     category: "hardware",
     description: "ESP32 focus timer and ambient desk display.",
     icon: "desk",
-    statusResolver: () => PLANNED,
+    statusResolver: deskCompanionStatus,
+    route: "/desk-companion",
+    lastSyncedAt: (context) => context.desk?.lastSeenAt ?? null,
   },
   {
     id: "google-calendar",

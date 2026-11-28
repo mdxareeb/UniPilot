@@ -8,6 +8,7 @@ import {
 const context = (
   over: Partial<NonNullable<IntegrationStatusContext["whatsapp"]>> = {},
   google: IntegrationStatusContext["google"] = null,
+  desk: IntegrationStatusContext["desk"] = null,
 ): IntegrationStatusContext => ({
   whatsapp: {
     configured: true,
@@ -17,6 +18,7 @@ const context = (
     ...over,
   },
   google,
+  desk,
 });
 
 describe("tools registry", () => {
@@ -31,7 +33,10 @@ describe("tools registry", () => {
       "/materials",
     );
     expect(TOOLS_REGISTRY.find((tool) => tool.id === "focus")?.status).toBe(
-      "planned",
+      "live",
+    );
+    expect(TOOLS_REGISTRY.find((tool) => tool.id === "focus")?.route).toBe(
+      "/tools/focus",
     );
   });
 });
@@ -51,7 +56,7 @@ describe("integrations registry", () => {
   });
 
   it("resolves the honest WhatsApp states", () => {
-    expect(whatsapp.statusResolver({ whatsapp: null, google: null })).toEqual({
+    expect(whatsapp.statusResolver({ whatsapp: null, google: null, desk: null })).toEqual({
       label: "Not connected",
       tone: "outline",
     });
@@ -81,7 +86,7 @@ describe("integrations registry", () => {
   });
 
   it("marks the future integrations as planned, with Google live", () => {
-    for (const id of ["desk-companion", "microsoft", "moodle"]) {
+    for (const id of ["microsoft", "moodle"]) {
       const integration = INTEGRATIONS_REGISTRY.find((entry) => entry.id === id)!;
       expect(integration.statusResolver(context())).toEqual({
         label: "Planned",
@@ -95,6 +100,55 @@ describe("integrations registry", () => {
       label: "Not available",
       tone: "planned",
     });
+  });
+
+  it("resolves the Desk Companion from the paired board", () => {
+    const desk = INTEGRATIONS_REGISTRY.find((entry) => entry.id === "desk-companion")!;
+    expect(desk.route).toBe("/desk-companion");
+    expect(desk.statusResolver(context())).toEqual({
+      label: "Not available",
+      tone: "planned",
+    });
+    expect(
+      desk.statusResolver(
+        context({}, null, {
+          configured: true,
+          state: "not_paired",
+          pairedCount: 0,
+          lastSeenAt: null,
+        }),
+      ),
+    ).toEqual({ label: "Not paired", tone: "outline" });
+    expect(
+      desk.statusResolver(
+        context({}, null, {
+          configured: true,
+          state: "connected",
+          pairedCount: 1,
+          lastSeenAt: "2026-11-28T10:00:00.000Z",
+        }),
+      ),
+    ).toEqual({ label: "Connected", tone: "solid" });
+    expect(
+      desk.statusResolver(
+        context({}, null, {
+          configured: true,
+          state: "offline",
+          pairedCount: 1,
+          lastSeenAt: null,
+        }),
+      ),
+    ).toEqual({ label: "Offline", tone: "outline" });
+    expect(
+      desk.statusResolver(
+        context({}, null, {
+          configured: true,
+          state: "error",
+          pairedCount: 0,
+          lastSeenAt: null,
+        }),
+      ),
+    ).toEqual({ label: "Needs attention", tone: "danger" });
   });
 });
 

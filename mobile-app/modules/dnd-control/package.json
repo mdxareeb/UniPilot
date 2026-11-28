@@ -1,0 +1,8 @@
+{
+  "name": "@unipilot/dnd-control",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local Expo module for Android Priority-only Do Not Disturb during UniPilot focus sessions.",
+  "main": "src/index.ts",
+  "types": "src/index.ts"
+}

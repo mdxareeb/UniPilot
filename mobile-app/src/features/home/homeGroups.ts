@@ -4,6 +4,7 @@ import type { RegistryIcon } from "@/features/workspace/registries";
 export type HomeRoute =
   | "/materials"
   | "/ask"
+  | "/tools/focus"
   | "/tools/image-to-pdf"
   | "/tools/pdf-utils"
   | "/tools/convert";
@@ -96,8 +97,9 @@ const STUDY_TOOLS: HomeToolItem[] = [
     name: "Focus Workspace",
     description: "Pomodoro and the ESP32 desk companion.",
     icon: "focus",
-    status: "planned",
-    note: "Reserved for the focus workspace.",
+    status: "live",
+    route: "/tools/focus",
+    note: "Open your focus blocks.",
   },
 ];
 
@@ -138,6 +140,7 @@ export const HOME_TOOL_GROUPS = [
 export const HOME_ROUTES: readonly HomeRoute[] = [
   "/materials",
   "/ask",
+  "/tools/focus",
   "/tools/image-to-pdf",
   "/tools/pdf-utils",
   "/tools/convert",
