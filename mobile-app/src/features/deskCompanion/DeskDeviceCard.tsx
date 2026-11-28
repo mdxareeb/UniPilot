@@ -295,7 +295,8 @@ export function DeskDeviceCard({
         {confirmUnpair ? (
           <View style={{ gap: theme.spacing.sm }}>
             <AppText variant="bodyMd">
-              Unpair this desk? The board loses its token and must be set up again.
+              Unpair this desk? The server token is revoked and the board&apos;s
+              Bluetooth bond is cleared when it is in range.
             </AppText>
             <View style={{ flexDirection: "row", gap: theme.spacing.sm }}>
               <AppButton

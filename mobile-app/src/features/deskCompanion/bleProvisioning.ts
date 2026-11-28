@@ -167,6 +167,9 @@ export function parseDeskApiBaseUrl(raw: string): ParsedBaseUrl {
   if (text === "") {
     return { ok: false, error: "Enter the UniPilot address the desk should call." };
   }
+  if (text.length > 190) {
+    return { ok: false, error: "That address is too long for the desk." };
+  }
   let url: URL;
   try {
     url = new URL(text);
@@ -326,6 +329,12 @@ export function provisionErrorCopy(code: string | null): string {
       return "The board couldn't join that Wi-Fi network. Check the name and password.";
     case "server_unreachable":
       return "The board joined Wi-Fi but couldn't reach UniPilot. Check the desk address.";
+    case "bad_token":
+      return "UniPilot rejected the board's new token. Run setup again.";
+    case "nvs_failed":
+      return "The board couldn't save its setup. Restart it and try again.";
+    case "aborted":
+      return "Setup was cancelled. Try again.";
     default:
       return "The board couldn't finish setup. Try again.";
   }

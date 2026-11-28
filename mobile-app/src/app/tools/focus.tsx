@@ -78,7 +78,7 @@ export default function FocusScreen() {
           <PageHeading
             eyebrow="Study Tools"
             title="Focus"
-            description="One block at a time. Your desk mirrors the session and keeps the room quiet."
+            description="One block at a time. Completed sessions count toward your daily focus total."
           />
           <MotionEnter index={1}>
             <AppText variant="mono" color={theme.colors.mutedForeground}>
@@ -185,7 +185,7 @@ function FocusWorkspace({ desk }: { desk: DeskController }) {
       <PageHeading
         eyebrow="Study Tools"
         title="Focus"
-        description="One block at a time. Your desk mirrors the session and keeps the room quiet."
+        description="One block at a time. Completed sessions count toward your daily focus total."
       />
 
       <MotionEnter index={1}>

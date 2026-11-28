@@ -174,7 +174,7 @@ export const INTEGRATIONS_REGISTRY: readonly IntegrationDefinition[] = [
     id: "desk-companion",
     name: "Desk Companion",
     category: "hardware",
-    description: "ESP32 focus timer and ambient desk display.",
+    description: "ESP32 focus timer and physical desk button.",
     icon: "desk",
     statusResolver: deskCompanionStatus,
     route: "/desk-companion",

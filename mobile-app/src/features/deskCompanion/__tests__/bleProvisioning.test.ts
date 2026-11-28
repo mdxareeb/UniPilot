@@ -132,6 +132,9 @@ describe("Desk API URL", () => {
     expect(parseDeskApiBaseUrl("ftp://example.com").ok).toBe(false);
     expect(parseDeskApiBaseUrl("not a url").ok).toBe(false);
     expect(parseDeskApiBaseUrl("").ok).toBe(false);
+    expect(
+      parseDeskApiBaseUrl(`https://example.com/${"a".repeat(200)}`).ok,
+    ).toBe(false);
   });
 });
 
@@ -218,6 +221,7 @@ describe("provisioning document", () => {
   it("maps board error codes to honest copy", () => {
     expect(provisionErrorCopy("bad_sha")).toContain("damaged");
     expect(provisionErrorCopy("wifi_failed")).toContain("Wi-Fi");
+    expect(provisionErrorCopy("bad_token")).toContain("token");
     expect(provisionErrorCopy(null)).toContain("Try again");
   });
 });

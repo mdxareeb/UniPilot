@@ -247,7 +247,8 @@ export async function scanForDesks(options: {
         if (device === null) return;
         const name = nameOf(device);
         const uid = uidFromAdvertisedName(name);
-        if (uid === null && name !== "UniPilot Desk") return;
+        // The service UUID is unique to UniPilot; a missing scan-response name
+        // is still selectable because the info characteristic carries the UID.
         const row: DeskScanResult = {
           id: device.id,
           name,
@@ -299,6 +300,36 @@ export async function probeDeskProximity(
     rssi: tracker.lastRssi,
     samples: tracker.sampleCount,
   };
+}
+
+/**
+ * Best-effort bond/NVS wipe before the owner unpairs the board on the server.
+ * The board restarts immediately, so a failed disconnect after the command is
+ * expected; only not finding or reaching the board is a soft failure.
+ */
+export async function wipeDeskBoard(
+  deviceUid: string,
+): Promise<{ wiped: boolean; error: string | null }> {
+  const target = deviceUid.trim().toUpperCase();
+  try {
+    const rows = await scanForDesks({ durationMs: 5_000 });
+    const row = rows.find((candidate) => candidate.uid === target);
+    if (row === undefined) {
+      return {
+        wiped: false,
+        error: "The board wasn't in range. Hold BOOT for 5 seconds to clear its bond.",
+      };
+    }
+    const connection = await connectToDesk(row.id);
+    try {
+      await connection.sendCommand({ op: "wipe" });
+    } finally {
+      await connection.disconnect().catch(() => undefined);
+    }
+    return { wiped: true, error: null };
+  } catch (caught) {
+    return { wiped: false, error: bleFailureCopy(caught) };
+  }
 }
 
 function textOf(characteristic: Characteristic): string {

@@ -92,13 +92,16 @@ Board error codes and app copy:
 | `bad_json` | JSON/schema invalid |
 | `wifi_failed` | could not join the network |
 | `server_unreachable` | joined Wi-Fi, first API check failed |
+| `bad_token` | the API rejected the newly minted device token |
+| `nvs_failed` | credentials could not be persisted |
+| `aborted` | setup was cancelled before commit |
 
 SHA-256 is computed by `expo-crypto` over the JS string, which is UTF-8; the
 firmware hashes the received bytes. Both must use UTF-8, no BOM.
 
 `provision.abort` clears the partial buffer. `wipe` clears NVS credentials and
-BLE bonds (the same action as holding BOOT for 5 seconds); it is used by
-support/recovery.
+BLE bonds (the same action as holding BOOT for 5 seconds); it is accepted on
+Control during setup and on Command for the phone's unpair flow.
 
 ## Commands (Control/Command `0005`)
 
@@ -108,6 +111,7 @@ support/recovery.
 {"op":"resume"}
 {"op":"stop"}
 {"op":"sync"}
+{"op":"wipe"}
 {"op":"set_settings","focusMinutes":25,"breakMinutes":5,"autoFocus":true,"dnd":false}
 {"op":"identify","seconds":10}
 ```

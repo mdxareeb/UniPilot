@@ -18,6 +18,7 @@ import { PairDeskSheet } from "@/features/deskCompanion/PairDeskSheet";
 import {
   bleFailureCopy,
   probeDeskProximity,
+  wipeDeskBoard,
 } from "@/features/deskCompanion/bleTransport";
 import type { ProximityState } from "@/features/deskCompanion/bleProximity";
 import { focusTodayLabel } from "@/features/deskCompanion/deskValues";
@@ -52,6 +53,7 @@ export default function DeskCompanionScreen() {
   const [pairOpen, setPairOpen] = useState(false);
   const [probes, setProbes] = useState<Record<string, ProbeRow>>({});
   const [now, setNow] = useState(0);
+  const [unpairNotice, setUnpairNotice] = useState<string | null>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -98,6 +100,23 @@ export default function DeskCompanionScreen() {
     return result.error;
   };
 
+  const unpairDevice = async (deviceId: string, deviceUid: string): Promise<string | null> => {
+    // Clear the board's bond first: revoking the server token alone leaves an
+    // old phone able to write setup commands over the still-bonded link.
+    const wipe = await wipeDeskBoard(deviceUid);
+    const failure = await desk.unpair(deviceId);
+    if (failure !== null) return failure;
+    if (!wipe.wiped) {
+      setUnpairNotice(
+        wipe.error ??
+          "Desk unpaired. Hold BOOT for 5 seconds to clear the board's Bluetooth bond.",
+      );
+    } else {
+      setUnpairNotice(null);
+    }
+    return null;
+  };
+
   return (
     <Screen>
       <Pressable
@@ -120,7 +139,7 @@ export default function DeskCompanionScreen() {
       <PageHeading
         eyebrow="Hardware"
         title="Desk Companion"
-        description="A bare ESP32 that keeps your focus block, deadlines and DND in one place."
+        description="A bare ESP32 focus timer with a physical button, LED and phone-managed DND."
       />
 
       {!desk.configured ? (
@@ -195,6 +214,7 @@ export default function DeskCompanionScreen() {
           {desk.error !== null ? (
             <Notice tone="error">{desk.error}</Notice>
           ) : null}
+          {unpairNotice !== null ? <Notice>{unpairNotice}</Notice> : null}
 
           {devices.length === 0 ? (
             <MotionEnter index={2}>
@@ -223,7 +243,7 @@ export default function DeskCompanionScreen() {
                     timeZone={timeZone}
                     now={now}
                     onPatch={(value) => patch(device.id, value)}
-                    onUnpair={() => desk.unpair(device.id)}
+                    onUnpair={() => unpairDevice(device.id, device.deviceUid)}
                     onFocus={() => router.push("/tools/focus")}
                     proximity={probe}
                     onCheckProximity={() =>

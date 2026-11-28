@@ -13,6 +13,7 @@ import { AuthProvider, useAuth } from "@/auth/AuthProvider";
 import { authCallbackParams } from "@/auth/oauth";
 import { AppText } from "@/components/AppText";
 import { Backdrop } from "@/components/Backdrop";
+import { dndControl } from "@unipilot/dnd-control";
 import { fontAssets } from "@/theme/fonts";
 import { ThemeProvider, useTheme } from "@/theme/ThemeProvider";
 
@@ -30,6 +31,14 @@ export default function RootLayout() {
       });
     }
   }, [fontsLoaded, fontError]);
+
+  /* A killed app can leave the native DND module's saved filter behind.
+     Restore it once at launch; the module no-ops unless a session saved one. */
+  useEffect(() => {
+    if (dndControl !== null) {
+      void dndControl.restoreDnd().catch(() => undefined);
+    }
+  }, []);
 
   /* Without the three families the design language is not rendered — but a
      font failure must never hide the app, so the shell renders with the
