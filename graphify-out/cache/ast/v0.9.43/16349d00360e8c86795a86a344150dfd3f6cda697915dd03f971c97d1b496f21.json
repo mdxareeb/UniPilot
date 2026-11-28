@@ -1,0 +1,1 @@
+{"nodes": [{"id": "$graphify-root$_firmware_desk_companion_include_ca_bundle_h", "label": "ca_bundle.h", "file_type": "code", "source_file": "firmware/desk-companion/include/ca_bundle.h", "source_location": "L1"}], "edges": [], "raw_calls": [], "parse_errors": {"first_error_line": 7, "multiline_error": true}}
