@@ -3,9 +3,12 @@
  *
  * Pure: no I/O. For each item the model found it decides whether to
  *   - "auto":   add straight to the calendar/tasks (confident, dated, sorted),
- *   - "review": send to the review queue (below the threshold, undated task,
+ *   - "review": send to the review queue (below the threshold, undated item,
  *               ambiguous subject, or a proposed NEW subject), or
- *   - "skip":   drop it (already past, no usable date for an event, invalid).
+ *   - "skip":   drop it (already past or invalid).
+ *
+ * An exam/lab/event without a usable date is reviewed as an undated task: a
+ * calendar cannot hold it, but the message is still real.
  *
  * The final confidence is the model's, MINUS the penalties the date resolver
  * and subject matcher report for the guesses they had to make, so an uncertain
@@ -88,11 +91,6 @@ export function planItems(extraction, ctx) {
       plans.push({ action: "skip", reason: "past", item, kind });
       continue;
     }
-    // An exam or lab with no usable date cannot be put on a calendar.
-    if (kind === "event" && when.status !== "resolved") {
-      plans.push({ action: "skip", reason: "no_date", item, kind });
-      continue;
-    }
 
     const subject = resolveSubject(
       {
@@ -106,9 +104,13 @@ export function planItems(extraction, ctx) {
     );
 
     const dated = when.status === "resolved";
+    // An exam or lab with no usable date cannot become a calendar event, but
+    // it is still a real message. Confirm it as an undated task so the student
+    // can keep the reminder and add a date themselves.
+    const undatedEvent = kind === "event" && !dated;
     let confidence = item.confidence - when.penalty;
     if (subject.ambiguous) confidence -= AMBIGUOUS_SUBJECT_PENALTY;
-    if (kind === "task" && !dated) confidence -= UNDATED_TASK_PENALTY;
+    if (!dated) confidence -= UNDATED_TASK_PENALTY;
     confidence = Math.max(0, Math.min(1, Number(confidence.toFixed(3))));
 
     const startAt = dated ? when.startAt : null;
@@ -120,20 +122,21 @@ export function planItems(extraction, ctx) {
     });
 
     // Anything uncertain about WHERE it belongs goes to a human:
-    // a proposed new subject, an ambiguous match, an undated task, or a low score.
+    // a proposed new subject, an ambiguous match, an undated item, or a low score.
     const needsReview =
       Boolean(subject.proposedName) ||
       subject.ambiguous ||
-      (kind === "task" && !dated) ||
+      !dated ||
       confidence < ctx.threshold;
 
-    // The student's mode overrides the confidence route, but never the skips
-    // above: an event with no date cannot be placed on a calendar in any mode.
+    // The student's mode overrides the confidence route, but an undated
+    // event always waits: it cannot be auto-placed on a calendar.
     const forced =
       mode === "manual" ? "review" : mode === "automatic" ? "auto" : null;
-    const action = forced ?? (needsReview ? "review" : "auto");
-    const reason =
-      forced === "review"
+    const action = undatedEvent ? "review" : forced ?? (needsReview ? "review" : "auto");
+    const reason = undatedEvent
+      ? "undated"
+      : forced === "review"
         ? "manual_mode"
         : forced === "auto"
           ? "automatic_mode"
@@ -142,7 +145,7 @@ export function planItems(extraction, ctx) {
               ? "new_subject"
               : subject.ambiguous
                 ? "ambiguous_subject"
-                : kind === "task" && !dated
+                : !dated
                   ? "undated"
                   : "low_confidence"
             : "confident";
@@ -150,8 +153,11 @@ export function planItems(extraction, ctx) {
     plans.push({
       action,
       reason,
-      kind,
+      // Undated events are confirmed into Tasks, so the candidate/confirm path
+      // uses kind=task. The original event type is preserved for the label.
+      kind: undatedEvent ? "task" : kind,
       type: item.type,
+      taskType: kind === "task" ? item.type : null,
       eventType: kind === "event" ? EVENT_TYPE[item.type] : null,
       title: item.title.trim(),
       evidence: item.evidence,

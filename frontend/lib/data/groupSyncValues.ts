@@ -200,9 +200,15 @@ export function groupCandidateRowToItem(
   timeZone: string,
 ): GroupCandidateItem {
   const kind = row.kind === "task" ? "task" : "event";
+  // An undated exam/event is stored as a task (no calendar date) but keeps its
+  // event_type so the review card can still label it honestly.
   const typeLabel =
     kind === "task"
-      ? (TASK_TYPE_LABELS[row.task_type ?? ""] ?? "Task")
+      ? row.task_type !== null
+        ? (TASK_TYPE_LABELS[row.task_type] ?? "Task")
+        : row.event_type !== null
+          ? (EVENT_TYPE_LABELS[row.event_type] ?? "Task")
+          : "Task"
       : (EVENT_TYPE_LABELS[row.event_type ?? ""] ?? "Event");
 
   let whenLabel: string | null = null;

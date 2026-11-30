@@ -271,7 +271,7 @@ export async function extractMessage(deps, rawMessageId, attempt = {}) {
         };
         const result =
           plan.kind === "task"
-            ? await repo.insertTask({ ...base, dueAt: plan.startAt, taskType: plan.type })
+            ? await repo.insertTask({ ...base, dueAt: plan.startAt, taskType: plan.taskType })
             : await repo.insertEvent({
                 ...base,
                 startAt: plan.startAt,
@@ -292,7 +292,7 @@ export async function extractMessage(deps, rawMessageId, attempt = {}) {
           sender: message.sender_name,
           messageText: message.raw_text.slice(0, 1000),
           eventType: plan.eventType,
-          taskType: plan.kind === "task" ? plan.type : null,
+          taskType: plan.taskType ?? null,
           confidence: plan.confidence,
           subjectId: plan.subjectId,
           proposedSubjectName: plan.proposedSubjectName,

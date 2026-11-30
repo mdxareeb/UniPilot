@@ -19,9 +19,9 @@ import {
 
 const MODE_COPY: Record<LiveReviewMode, string> = {
   manual: "Every new item waits here for your decision.",
-  balanced: "Confident items are added; uncertain ones wait here.",
+  balanced: "Confident, dated items are added; undated or uncertain ones wait here.",
   automatic:
-    "Every safe item is added automatically. Events without a date are skipped.",
+    "Every safe item is added automatically. Events without a date wait for review.",
 };
 
 type ReviewModePickerProps = {

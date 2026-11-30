@@ -81,6 +81,27 @@ describe("text messages", () => {
     assert.equal(event.endAt.toISOString(), "2026-12-05T06:30:00.000Z");
   });
 
+  it("puts an undated exam in review as an undated task", async () => {
+    const repo = createMemoryRepo({
+      message: makeMessage({ raw_text: "OS midterm date will be announced" }),
+    });
+    const exam = item({
+      type: "exam",
+      title: "OS midterm",
+      course_hint: "CS305",
+      when: when(),
+    });
+    await run(repo, createFakeGemini([extraction([exam])]));
+
+    assert.equal(repo.state.events.length, 0);
+    assert.equal(repo.state.tasks.length, 0);
+    assert.equal(repo.state.candidates.length, 1);
+    assert.equal(repo.state.candidates[0].kind, "task");
+    assert.equal(repo.state.candidates[0].startAt, null);
+    assert.equal(repo.state.candidates[0].eventType, "exam");
+    assert.equal(repo.state.candidates[0].taskType, null);
+  });
+
   it("sends a low-confidence item to the review queue instead", async () => {
     const repo = createMemoryRepo();
     await run(repo, createFakeGemini([extraction([item({ confidence: 0.7 })])]));
@@ -171,15 +192,19 @@ describe("text messages", () => {
     assert.equal(repo.state.candidates[0].startAt, null);
   });
 
-  it("drops an exam with no usable date and a deadline that already passed", async () => {
+  it("reviews an undated exam and drops a deadline that already passed", async () => {
     const repo = createMemoryRepo();
     const items = [
       item({ type: "exam", title: "Final exam", when: when() }),
       item({ title: "Old thing", when: when({ day: 1, month: 11, year: 2026 }) }),
     ];
     const result = await run(repo, createFakeGemini([extraction(items)]));
-    assert.equal(repo.state.events.length + repo.state.tasks.length + repo.state.candidates.length, 0);
-    assert.equal(result.counts.skipped, 2);
+    assert.equal(repo.state.tasks.length + repo.state.events.length, 0);
+    assert.equal(repo.state.candidates.length, 1);
+    assert.equal(repo.state.candidates[0].eventType, "exam");
+    assert.equal(repo.state.candidates[0].startAt, null);
+    assert.equal(result.counts.review, 1);
+    assert.equal(result.counts.skipped, 1);
   });
 
   it("chatter becomes ignored_noise and stores nothing", async () => {

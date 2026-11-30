@@ -90,12 +90,18 @@ describe("planItems routing", () => {
     assert.equal(p.subjectId, null);
   });
 
-  it("an undated task is reviewed; an undated event is dropped", () => {
+  it("an undated task is reviewed; an undated event is reviewed as a task", () => {
     const task = plan([item({ when: when(), confidence: 1 })])[0];
     assert.equal(task.action, "review");
     assert.equal(task.reason, "undated");
     assert.equal(task.startAt, null);
-    assert.equal(plan([item({ type: "exam", when: when() })])[0].reason, "no_date");
+    const event = plan([item({ type: "exam", when: when() })])[0];
+    assert.equal(event.action, "review");
+    assert.equal(event.reason, "undated");
+    assert.equal(event.kind, "task");
+    assert.equal(event.startAt, null);
+    assert.equal(event.eventType, "exam");
+    assert.equal(event.taskType, null);
   });
 
   it("an item that is already past is dropped", () => {
@@ -103,9 +109,12 @@ describe("planItems routing", () => {
     assert.deepEqual([p.action, p.reason], ["skip", "past"]);
   });
 
-  it("an impossible date on a task is treated as undated, on an event it is dropped", () => {
+  it("an impossible date on a task or an event is treated as undated", () => {
     assert.equal(plan([item({ when: when({ day: 31, month: 2 }) })])[0].reason, "undated");
-    assert.equal(plan([item({ type: "exam", when: when({ day: 31, month: 2 }) })])[0].reason, "no_date");
+    const event = plan([item({ type: "exam", when: when({ day: 31, month: 2 }) })])[0];
+    assert.equal(event.action, "review");
+    assert.equal(event.reason, "undated");
+    assert.equal(event.startAt, null);
   });
 
   it("scores never leave 0..1", () => {
@@ -147,9 +156,11 @@ describe("review modes", () => {
     assert.equal(proposed.proposedSubjectName, "Computer Networks");
   });
 
-  it("automatic still skips an event with no usable date", () => {
+  it("automatic reviews an event with no usable date instead of dropping it", () => {
     const p = plan([item({ type: "exam", when: when(), confidence: 1 })], { mode: "automatic" })[0];
-    assert.deepEqual([p.action, p.reason], ["skip", "no_date"]);
+    assert.deepEqual([p.action, p.reason], ["review", "undated"]);
+    assert.equal(p.kind, "task");
+    assert.equal(p.startAt, null);
   });
 });
 
