@@ -1,16 +1,16 @@
 # Graph Report - unipilot  (2026-11-30)
 
 ## Corpus Check
-- 892 files · ~895,869 words
+- 892 files · ~896,074 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 7119 nodes · 17326 edges · 323 communities (263 shown, 60 thin omitted)
+- 7119 nodes · 17326 edges · 322 communities (262 shown, 60 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 201 edges (avg confidence: 0.66)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `f90c9149`
+- Built from commit: `68435384`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -45,12 +45,12 @@
 - useIntegrationStatuses.ts
 - presentation/types.ts
 - convert.tsx
-- toolCatalog.ts
+- FeatureGrid.tsx
 - test_sync.py
 - presentations.ts
 - The shared Motion layer
 - more.tsx
-- FeatureGrid.tsx
+- features/page.tsx
 - start-env.mjs
 - documentProcessing.mjs
 - textRuns.ts
@@ -73,7 +73,7 @@
 - whatsapp-export.spec.ts
 - presentations-jobs.spec.ts
 - compilerOptions
-- redirects.ts
+- integrationValues.ts
 - eventValues.ts
 - presentation/icons.ts
 - documents.ts
@@ -86,7 +86,7 @@
 - joinUrl
 - MemoryStore
 - fonts.spec.ts
-- IconButton.tsx
+- components/motion/presets.ts
 - ApiClient
 - SupabaseRest
 - auth/actions.ts
@@ -256,7 +256,7 @@
 - TransformHandles.tsx
 - mammoth
 - whatsapp-bridge
-- expo-build-properties
+- expo-blur
 - Desk Companion BLE protocol
 - scripts
 - DndControlModule
@@ -288,11 +288,10 @@
 - expo-constants
 - pdfjs-dist
 - @supabase/ssr
-- actions.test.ts
+- next
 - @expo-google-fonts/geist
 - expo-web-browser
 - googleCalendar.ts
-- chart.js
 - react-native-ble-plx
 - capture.ts
 - @unipilot/dnd-control
@@ -341,7 +340,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (323 total, 60 thin omitted)
+## Communities (322 total, 60 thin omitted)
 
 ### Community 0 - "assistant-ui.spec.ts"
 Cohesion: 0.10
@@ -349,7 +348,7 @@ Nodes (11): HeldAssistantNavigation, SOURCE_A, SOURCE_B, ASSISTANT_TURN_ROUTE, A
 
 ### Community 1 - "groupSync.ts"
 Cohesion: 0.07
-Nodes (52): POST(), POST(), WhatsAppGroupsCard(), confirmGroupCandidate(), ConfirmGroupCandidateResult, DisconnectOutcome, ensureSubject(), getGroupSyncSnapshot() (+44 more)
+Nodes (54): POST(), POST(), POST(), GET(), WhatsAppGroupsCard(), confirmGroupCandidate(), ConfirmGroupCandidateResult, DisconnectOutcome (+46 more)
 
 ### Community 2 - "presentationJobs.mjs"
 Cohesion: 0.20
@@ -408,8 +407,8 @@ Cohesion: 0.08
 Nodes (53): ImageToPdfScreen(), Mode, PdfUtilsScreen(), SectionHeader(), SectionHeaderProps, GeneratedPdfCard(), PdfActionBusy, SaveToMaterialsSheet() (+45 more)
 
 ### Community 16 - "createServiceClient"
-Cohesion: 0.05
-Nodes (95): REVIEW_MODE_SENTENCES, IntegrationsContext, IntegrationsContextValue, IntegrationsWorkspace(), putObjectWithProgress(), WhatsAppUploadPhase, IntegrationsPage(), abortExportRunAction() (+87 more)
+Cohesion: 0.09
+Nodes (57): IntegrationsContext, IntegrationsContextValue, IntegrationsWorkspace(), putObjectWithProgress(), IntegrationsPage(), abortExportRunAction(), confirmCandidateAction(), createExportRunAction() (+49 more)
 
 ### Community 17 - "presenton.ts"
 Cohesion: 0.05
@@ -421,7 +420,7 @@ Nodes (76): finiteNumber(), frameBox(), FUNNEL_DESIGN, funnelStageValue(), GAUGE
 
 ### Community 19 - "dependencies"
 Cohesion: 0.11
-Nodes (19): chartjs-plugin-datalabels, dependencies, chartjs-plugin-datalabels, fflate, lucide-react, motion, next, pdf-lib (+11 more)
+Nodes (19): chart.js, chartjs-plugin-datalabels, dependencies, chart.js, chartjs-plugin-datalabels, fflate, lucide-react, motion (+11 more)
 
 ### Community 20 - "ChartControls.tsx"
 Cohesion: 0.11
@@ -449,11 +448,11 @@ Nodes (60): clampBreak(), clampFocus(), DeviceSummary, FocusPhase, LedPattern, S
 
 ### Community 26 - "presentationValues.ts"
 Cohesion: 0.04
-Nodes (60): DeckRow(), DecksList(), onDelete(), onDownload(), slideCountLabel(), FORMAT_OPTIONS, GenerateHero(), GenerateHeroProps (+52 more)
+Nodes (61): DeckRow(), DecksList(), onDelete(), onDownload(), slideCountLabel(), FORMAT_OPTIONS, GenerateHero(), GenerateHeroProps (+53 more)
 
 ### Community 27 - "useIntegrationStatuses.ts"
-Cohesion: 0.19
-Nodes (16): useReviewQueue(), WhatsAppApi, WhatsAppApiError, apiBaseUrl, isApiConfigured, whatsappApi, writeGroupActive(), decideCandidate() (+8 more)
+Cohesion: 0.13
+Nodes (23): useReviewQueue(), WhatsAppApi, WhatsAppApiError, apiBaseUrl, isApiConfigured, whatsappApi, writeGroupActive(), applyToggle() (+15 more)
 
 ### Community 28 - "presentation/types.ts"
 Cohesion: 0.06
@@ -463,9 +462,9 @@ Nodes (88): ChartElement(), stageGraphTheme(), ContainerElement(), containerOver
 Cohesion: 0.05
 Nodes (88): AskScreen(), Busy, ConvertScreen(), messageOf(), PendingMaterials, SAVEABLE_MIME, Sheet, saveAskAiUpload() (+80 more)
 
-### Community 30 - "toolCatalog.ts"
-Cohesion: 0.09
-Nodes (22): ToolCatalogueSection(), assertToolRegistry(), CATALOGUE, HAS_LIVE_TOOL, isRealToolRoute(), LIVE_TOOL_ROUTE_PREFIXES, OFFERABLE_TOOLS, Tool (+14 more)
+### Community 30 - "FeatureGrid.tsx"
+Cohesion: 0.05
+Nodes (32): Feature, FeatureGrid(), MarqueeCard(), MarqueeRow(), marqueeStyle(), rowFour, rowOne, rowThree (+24 more)
 
 ### Community 31 - "test_sync.py"
 Cohesion: 0.16
@@ -473,7 +472,7 @@ Nodes (34): automatic_client(), automatic_run(), FakeClient, parametrize, run_ro
 
 ### Community 32 - "presentations.ts"
 Cohesion: 0.06
-Nodes (54): POST(), jsonError(), POST(), AssistantPage(), metadata, CalendarPage(), EditDeckFrame(), EditPresentationPage() (+46 more)
+Nodes (55): POST(), jsonError(), POST(), AssistantPage(), metadata, CalendarPage(), EditDeckFrame(), EditPresentationPage() (+47 more)
 
 ### Community 33 - "The shared Motion layer"
 Cohesion: 0.05
@@ -483,9 +482,9 @@ Nodes (37): `action-arrow` (utility), Adding motion, `[data-collapsible]` — di
 Cohesion: 0.07
 Nodes (44): HomeScreen(), InfoRow(), initialsOf(), MoreScreen(), Stat(), THEME_LABELS, cleanName(), isValidTimeZone() (+36 more)
 
-### Community 35 - "FeatureGrid.tsx"
+### Community 35 - "features/page.tsx"
 Cohesion: 0.03
-Nodes (118): IntegrationCardProps, BenchmarksClosingCTA(), aiRows, BarRow, BenchmarksPage(), processingRows, searchRows, ClosingCTA() (+110 more)
+Nodes (106): IntegrationCardProps, TemplateThumb(), TemplateCard, TemplatesBrowser(), TemplatesBrowserProps, TemplateTab, BenchmarksClosingCTA(), aiRows (+98 more)
 
 ### Community 36 - "start-env.mjs"
 Cohesion: 0.12
@@ -575,9 +574,9 @@ Nodes (19): PresentationRow, createdDocumentIds, createdDocumentPaths, createdJo
 Cohesion: 0.07
 Nodes (28): compilerOptions, allowJs, esModuleInterop, incremental, isolatedModules, jsx, lib, module (+20 more)
 
-### Community 58 - "redirects.ts"
-Cohesion: 0.12
-Nodes (22): LoginPage(), metadata, SignInPrompt(), AUTHENTICATED_REDIRECT_PATHS, PROTECTED_PREFIXES, PUBLIC_AUTH_PATHS, AUTH_NOTICE_PARAM, authNoticeMessage() (+14 more)
+### Community 58 - "integrationValues.ts"
+Cohesion: 0.06
+Nodes (38): REVIEW_MODE_SENTENCES, WhatsAppUploadPhase, activeRunCount(), connectionRowToItem(), isRecord(), isWhatsAppRunActive(), WHATSAPP_ACTIVE_RUN_LIMIT, WHATSAPP_ACTIVE_WINDOW_MS (+30 more)
 
 ### Community 59 - "eventValues.ts"
 Cohesion: 0.08
@@ -627,9 +626,9 @@ Nodes (17): DESIRED, STATUSES, SupabaseStoreOptions, DesiredState, DOCUMENTS_BUC
 Cohesion: 0.19
 Nodes (9): APP, AUTHORIZED, expectAuthorizedOnly(), expectNoMissingGlyphFallback(), expectRoles(), MARKETING, normalize(), PlatformFont (+1 more)
 
-### Community 71 - "IconButton.tsx"
-Cohesion: 0.05
-Nodes (59): metadata, EDITOR_SHORTCUT_GROUPS, ShortcutGroup, ShortcutRow, ShortcutsPopover(), metadata, SidebarPlanPanel(), SidebarUser() (+51 more)
+### Community 71 - "components/motion/presets.ts"
+Cohesion: 0.03
+Nodes (86): metadata, EDITOR_SHORTCUT_GROUPS, ShortcutGroup, ShortcutRow, ShortcutsPopover(), OnboardingProgress(), OnboardingProgressProps, pad() (+78 more)
 
 ### Community 72 - "ApiClient"
 Cohesion: 0.10
@@ -641,7 +640,7 @@ Nodes (10): client(), FakeResponse, parametrize, test_client_errors_are_non_retr
 
 ### Community 74 - "auth/actions.ts"
 Cohesion: 0.05
-Nodes (49): ConfirmEmail(), FragmentTokens, parseFragmentTokens(), metadata, GET(), sameOriginRedirect(), AuthOptionsProps, FaqAccordion() (+41 more)
+Nodes (63): ConfirmEmail(), FragmentTokens, parseFragmentTokens(), metadata, GET(), sameOriginRedirect(), LoginPage(), metadata (+55 more)
 
 ### Community 75 - "infographicOps.ts"
 Cohesion: 0.10
@@ -685,7 +684,7 @@ Nodes (39): provisionErrorCopy(), uidFromAdvertisedName(), BleFailure, BleFailur
 
 ### Community 85 - "noStoreJson"
 Cohesion: 0.12
-Nodes (26): POST(), POST(), POST(), GET(), POST(), POST(), POST(), GET() (+18 more)
+Nodes (24): POST(), POST(), POST(), GET(), POST(), POST(), GET(), PATCH() (+16 more)
 
 ### Community 86 - "bleProvisioning.ts"
 Cohesion: 0.13
@@ -708,8 +707,8 @@ Cohesion: 0.10
 Nodes (28): FILE_TOOLS, HOME_ROUTES, HOME_TOOL_GROUPS, HomeGroupBase, HomeIntegrationsGroup, HomeRoute, HomeToolGroup, HomeToolItem (+20 more)
 
 ### Community 91 - "specimen/page.tsx"
-Cohesion: 0.08
-Nodes (20): TemplateThumb(), TemplateCard, TemplatesBrowser(), TemplatesBrowserProps, TemplateTab, metadata, BentoGrid(), BentoGridProps (+12 more)
+Cohesion: 0.12
+Nodes (12): metadata, BentoGrid(), BentoGridProps, BentoItem(), BentoItemProps, LoadingState(), LoadingStateProps, Metric() (+4 more)
 
 ### Community 92 - "DeckEditor.tsx"
 Cohesion: 0.05
@@ -781,7 +780,7 @@ Nodes (13): 7.0 Stack and plumbing (reused — nothing new is introduced), 7.10 
 
 ### Community 110 - "dependencies"
 Cohesion: 0.09
-Nodes (23): expo-blur, expo-crypto, expo-document-picker, expo-file-system, @expo-google-fonts/bricolage-grotesque, @expo-google-fonts/geist-mono, expo-linear-gradient, expo-router (+15 more)
+Nodes (23): expo-build-properties, expo-crypto, expo-document-picker, expo-file-system, @expo-google-fonts/bricolage-grotesque, @expo-google-fonts/geist-mono, expo-linear-gradient, expo-router (+15 more)
 
 ### Community 111 - "geminiChat.ts"
 Cohesion: 0.07
@@ -984,8 +983,8 @@ Cohesion: 0.11
 Nodes (24): callValidated(), describeLocal(), documentKind(), EXTRACT_MESSAGES, run(), extractText(), pad(), WEEKDAY (+16 more)
 
 ### Community 201 - "ui/Button.tsx"
-Cohesion: 0.03
-Nodes (85): ConversationPanelHeaderProps, AddEventButton(), useCalendar(), EventDeleteBody(), EventDeleteModalProps, DetailStatus, EventDetailModalProps, EventFormModalProps (+77 more)
+Cohesion: 0.04
+Nodes (74): ConversationPanelHeaderProps, AddEventButton(), useCalendar(), EventDeleteBody(), EventDeleteModalProps, DetailStatus, EventDetailModalProps, EventFormModalProps (+66 more)
 
 ### Community 202 - "whatsapp-bridge/package.json"
 Cohesion: 0.07
@@ -1223,10 +1222,6 @@ Nodes (16): JsonObjectConst, handleCommand(), makeUid(), setup(), String, WifiMa
 Cohesion: 0.18
 Nodes (28): TableControls(), TableControlsProps, addTableColumn(), addTableRow(), clamp(), declaredBound(), locateCell(), LocatedCell (+20 more)
 
-### Community 296 - "actions.test.ts"
-Cohesion: 0.29
-Nodes (7): applyToggle(), GroupWriter, sortGroups(), TOGGLE_COPY, toggleGroup(), ToggleOutcome, MonitoredGroupItem
-
 ### Community 299 - "googleCalendar.ts"
 Cohesion: 0.13
 Nodes (25): POST(), appRedirect(), completeMobileConnect(), GET(), sameOriginRedirect(), configuredSiteOrigin(), getTrustedSiteOrigin(), hostnameOf() (+17 more)
@@ -1303,9 +1298,9 @@ Nodes (5): DigestLike, installCryptoPolyfill(), installTextEncoder(), scope, Web
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Database` connect `createClient` to `groupSync.ts`, `documentOcr.ts`, `groupSyncValues.ts`, `search.ts`, `deskDevices.ts`, `taskValues.ts`, `ocr/route.ts`, `createServiceClient`, `presentationValues.ts`, `presentations.ts`, `googleCalendar.ts`, `OnboardingForm.tsx`, `schema-contract.ts`, `assistantActionLog.ts`, `studyChat.ts`, `redirects.ts`, `eventValues.ts`, `documents.ts`, `noStoreJson`, `onboarding.ts`, `database.types.ts`?**
+- **Why does `Database` connect `createClient` to `groupSync.ts`, `documentOcr.ts`, `groupSyncValues.ts`, `search.ts`, `deskDevices.ts`, `taskValues.ts`, `ocr/route.ts`, `createServiceClient`, `presentationValues.ts`, `presentations.ts`, `googleCalendar.ts`, `OnboardingForm.tsx`, `schema-contract.ts`, `assistantActionLog.ts`, `studyChat.ts`, `integrationValues.ts`, `eventValues.ts`, `documents.ts`, `auth/actions.ts`, `noStoreJson`, `onboarding.ts`, `database.types.ts`?**
   _High betweenness centrality (0.090) - this node is a cross-community bridge._
-- **Why does `acquireWorkerLock()` connect `workerLock.ts` to `whatsapp-security.spec.ts`, `presentations-ui.spec.ts`, `createServiceClient`, `whatsapp-jobs.spec.ts`, `whatsapp-export.spec.ts`, `presentations-jobs.spec.ts`?**
+- **Why does `acquireWorkerLock()` connect `workerLock.ts` to `whatsapp-security.spec.ts`, `presentations-ui.spec.ts`, `whatsapp-jobs.spec.ts`, `whatsapp-export.spec.ts`, `presentations-jobs.spec.ts`, `integrationValues.ts`?**
   _High betweenness centrality (0.029) - this node is a cross-community bridge._
 - **Why does `startJobHeartbeat()` connect `handlers.mjs` to `presentationJobs.mjs`, `extractMessage.mjs`, `gemini.test.mjs`, `gcalSync`, `sync.mjs`?**
   _High betweenness centrality (0.018) - this node is a cross-community bridge._
@@ -1314,6 +1309,6 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `assistant-ui.spec.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.09666666666666666 - nodes in this community are weakly interconnected._
 - **Should `groupSync.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.06821787414066631 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.06597222222222222 - nodes in this community are weakly interconnected._
 - **Should `OnboardingFlow.tsx` be split into smaller, more focused modules?**
   _Cohesion score 0.11923076923076924 - nodes in this community are weakly interconnected._
