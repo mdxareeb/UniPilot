@@ -24,9 +24,11 @@ import {
   EMPTY_GROUP_SYNC,
   groupCandidateRowToItem,
   groupRowToItem,
+  parseLiveReviewMode,
   sanitizePhone,
   sortGroups,
   type GroupSyncSnapshot,
+  type LiveReviewMode,
 } from "./groupSyncValues";
 import { readProfileTimeZone } from "./profileTime";
 
@@ -36,7 +38,7 @@ export function isGroupSyncEnabled(): boolean {
 }
 
 const SESSION_COLUMNS =
-  "status, desired_state, last_error, bridge_heartbeat_at, requested_at";
+  "status, desired_state, last_error, bridge_heartbeat_at, requested_at, review_mode";
 const GROUP_COLUMNS = "id, group_name, is_active, activated_at, last_synced_at";
 const CANDIDATE_COLUMNS =
   "id, title, kind, task_type, event_type, start_at, all_day, message_sender, message_text, confidence, proposed_subject_name, group_name, subject:subjects(name)";
@@ -125,7 +127,30 @@ export async function getGroupSyncSnapshot(
     review: (candidates.data ?? []).map((row) =>
       groupCandidateRowToItem(row, timeZone),
     ),
+    reviewMode: parseLiveReviewMode(session.data?.review_mode),
   };
+}
+
+export type SetReviewModeResult = { status: "ok" } | { status: "not-found" };
+
+/**
+ * Save the live sync's forward-looking review mode. Owner writes to
+ * `whatsapp_sessions` are service-side by design (the row also holds link
+ * state), so this scopes the update by the authenticated user id.
+ */
+export async function setLiveReviewMode(
+  userId: string,
+  mode: LiveReviewMode,
+): Promise<SetReviewModeResult> {
+  const service = createServiceClient();
+  const { data, error } = await service
+    .from("whatsapp_sessions")
+    .update({ review_mode: mode })
+    .eq("user_id", userId)
+    .select("review_mode")
+    .maybeSingle();
+  if (error) throw new Error("Failed to save the review mode.");
+  return data === null ? { status: "not-found" } : { status: "ok" };
 }
 
 export type ConfirmGroupCandidateResult =

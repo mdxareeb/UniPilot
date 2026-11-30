@@ -7,6 +7,7 @@
  * `user_id`. Errors are generic: a PostgREST message can echo row content (a
  * student's message), so only a fixed string leaves this module.
  */
+import { readReviewMode } from "./plan.mjs";
 
 class RepoError extends Error {
   constructor(operation) {
@@ -40,13 +41,18 @@ export function createRepo(client, env = process.env) {
     },
 
     async getContext(userId, groupJid) {
-      const [profile, connection, subjects, group] = await Promise.all([
+      const [profile, connection, session, subjects, group] = await Promise.all([
         client.from("profiles").select("timezone").eq("id", userId).maybeSingle(),
         client
           .from("integration_connections")
           .select("date_order")
           .eq("user_id", userId)
           .eq("provider", "whatsapp")
+          .maybeSingle(),
+        client
+          .from("whatsapp_sessions")
+          .select("review_mode")
+          .eq("user_id", userId)
           .maybeSingle(),
         client.from("subjects").select("id, name, course_code, aliases").eq("user_id", userId),
         client
@@ -58,9 +64,11 @@ export function createRepo(client, env = process.env) {
       ]);
       const profileRow = must(profile, "getContext.profile");
       const connectionRow = must(connection, "getContext.connection");
+      const sessionRow = must(session, "getContext.session");
       return {
         timeZone: profileRow?.timezone || env.DEFAULT_TIMEZONE || "UTC",
         dateOrder: (connectionRow?.date_order || env.DATE_ORDER || "DMY") === "MDY" ? "MDY" : "DMY",
+        reviewMode: readReviewMode(sessionRow?.review_mode),
         subjects: must(subjects, "getContext.subjects") ?? [],
         groupName: must(group, "getContext.group")?.group_name ?? "",
       };
@@ -101,6 +109,51 @@ export function createRepo(client, env = process.env) {
         "candidateExists",
       );
       return Boolean(row);
+    },
+
+    /**
+     * Automatic mode creates a course the extractor proposed, idempotently.
+     * The unique (user_id, name) key makes a retry or a concurrent message a
+     * no-op; the read-after-insert path handles the ignore-duplicates case.
+     */
+    async ensureSubject(userId, name) {
+      const clean = String(name ?? "").trim().slice(0, 100);
+      if (clean === "") throw new RepoError("ensureSubject.name");
+      const existing = must(
+        await client
+          .from("subjects")
+          .select("id")
+          .eq("user_id", userId)
+          .eq("name", clean)
+          .maybeSingle(),
+        "ensureSubject.find",
+      );
+      if (existing) return existing.id;
+
+      const created = must(
+        await client
+          .from("subjects")
+          .upsert(
+            { user_id: userId, name: clean },
+            { onConflict: "user_id,name", ignoreDuplicates: true },
+          )
+          .select("id")
+          .maybeSingle(),
+        "ensureSubject.create",
+      );
+      if (created) return created.id;
+
+      const again = must(
+        await client
+          .from("subjects")
+          .select("id")
+          .eq("user_id", userId)
+          .eq("name", clean)
+          .single(),
+        "ensureSubject.reload",
+      );
+      if (!again) throw new RepoError("ensureSubject.reload");
+      return again.id;
     },
 
     async insertTask(rec) {

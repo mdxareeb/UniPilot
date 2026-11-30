@@ -114,6 +114,45 @@ describe("planItems routing", () => {
   });
 });
 
+describe("review modes", () => {
+  it("manual sends every non-skipped item to review", () => {
+    const confident = plan([item({ confidence: 0.99 })], { mode: "manual" })[0];
+    assert.equal(confident.action, "review");
+    assert.equal(confident.reason, "manual_mode");
+    const low = plan([item({ confidence: 0.4 })], { mode: "manual" })[0];
+    assert.equal(low.action, "review");
+    const past = plan([item({ when: when({ day: 1, month: 11, year: 2026 }) })], { mode: "manual" })[0];
+    assert.equal(past.action, "skip", "skips still win: a past item is never reviewable");
+  });
+
+  it("balanced preserves the confidence route", () => {
+    assert.equal(plan([item({ confidence: 0.9 })], { mode: "balanced" })[0].action, "auto");
+    assert.equal(plan([item({ confidence: 0.5 })], { mode: "balanced" })[0].action, "review");
+  });
+
+  it("automatic adds low-confidence and undated tasks, and proposed courses", () => {
+    const low = plan([item({ confidence: 0.2 })], { mode: "automatic" })[0];
+    assert.equal(low.action, "auto");
+    assert.equal(low.reason, "automatic_mode");
+
+    const undated = plan([item({ when: when(), confidence: 0.2 })], { mode: "automatic" })[0];
+    assert.equal(undated.action, "auto");
+    assert.equal(undated.startAt, null);
+
+    const proposed = plan(
+      [item({ course_hint: null, proposed_subject_name: "Computer Networks", confidence: 0.2 })],
+      { mode: "automatic", messageText: "Networks assignment due Friday" },
+    )[0];
+    assert.equal(proposed.action, "auto");
+    assert.equal(proposed.proposedSubjectName, "Computer Networks");
+  });
+
+  it("automatic still skips an event with no usable date", () => {
+    const p = plan([item({ type: "exam", when: when(), confidence: 1 })], { mode: "automatic" })[0];
+    assert.deepEqual([p.action, p.reason], ["skip", "no_date"]);
+  });
+});
+
 describe("itemRef (the idempotency key)", () => {
   const base = { rawFingerprint: "a".repeat(64), type: "assignment", title: "Assignment 3", startAt: new Date("2026-11-20T00:00:00Z") };
 

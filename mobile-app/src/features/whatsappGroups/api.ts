@@ -1,8 +1,10 @@
 import {
   GROUP_SYNC_STATES,
+  parseLiveReviewMode,
   type GroupCandidateItem,
   type GroupSyncSnapshot,
   type GroupSyncState,
+  type LiveReviewMode,
   type MonitoredGroupItem,
 } from "./types";
 
@@ -71,6 +73,7 @@ export type WhatsAppApi = {
   link: (digits: string) => Promise<void>;
   disconnect: () => Promise<DisconnectResult>;
   decide: (id: string, decision: "confirm" | "reject") => Promise<void>;
+  setReviewMode: (mode: LiveReviewMode) => Promise<void>;
 };
 
 const ROOT = "/api/integrations/whatsapp-groups";
@@ -135,6 +138,9 @@ export function createWhatsAppApi(deps: ApiDeps): WhatsAppApi {
       await call(`/candidates/${encodeURIComponent(id)}/${decision}`, {
         method: "POST",
       });
+    },
+    async setReviewMode(mode) {
+      await call("/review-mode", { method: "POST", body: { mode } });
     },
   };
 }
@@ -247,5 +253,6 @@ export function parseSnapshot(json: unknown): GroupSyncSnapshot | null {
     pairing: resolved === "code_ready" ? pairing : null,
     groups,
     review,
+    reviewMode: parseLiveReviewMode(json.reviewMode),
   };
 }

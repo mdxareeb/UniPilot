@@ -91,6 +91,37 @@ describe("text messages", () => {
     assert.equal(repo.state.candidates[0].messageText, "CS301 assignment 3 is due Friday");
   });
 
+  it("manual mode reviews a confident item instead of adding it", async () => {
+    const repo = createMemoryRepo({ context: { reviewMode: "manual" } });
+    await run(repo, createFakeGemini([extraction([item({ confidence: 0.99 })])]));
+    assert.equal(repo.state.tasks.length, 0);
+    assert.equal(repo.state.candidates.length, 1);
+    assert.equal(repo.state.candidates[0].confidence, 0.99);
+  });
+
+  it("automatic mode adds a low-confidence item and creates a proposed course", async () => {
+    const repo = createMemoryRepo({
+      context: { reviewMode: "automatic" },
+      message: makeMessage({ raw_text: "Computer Networks assignment due Friday" }),
+    });
+    await run(
+      repo,
+      createFakeGemini([
+        extraction([
+          item({
+            course_hint: null,
+            proposed_subject_name: "Computer Networks",
+            confidence: 0.3,
+          }),
+        ]),
+      ]),
+    );
+    assert.equal(repo.state.candidates.length, 0);
+    assert.equal(repo.state.tasks.length, 1);
+    assert.equal(repo.state.tasks[0].subjectId, "sub-new-3");
+    assert.ok(repo.state.subjects.some((subject) => subject.name === "Computer Networks"));
+  });
+
   it("an uncertain DATE reading cannot reach the calendar: 'next friday' is reviewed", async () => {
     const repo = createMemoryRepo();
     const next = item({ when: when({ weekday: "friday", week_ref: "next" }), confidence: 0.9 });

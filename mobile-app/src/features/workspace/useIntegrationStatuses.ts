@@ -1,8 +1,15 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
 
 import { isGcalApiConfigured, gcalApi } from "@/features/googleCalendar/gcalClient";
 import { isApiConfigured, whatsappApi } from "@/features/whatsappGroups/client";
+import { WhatsAppApiError } from "@/features/whatsappGroups/api";
+import { decideCandidate } from "@/features/whatsappGroups/reviewActions";
+import type { DecisionOutcome } from "@/features/whatsappGroups/reviewActions";
+import type {
+  GroupCandidateItem,
+  LiveReviewMode,
+} from "@/features/whatsappGroups/types";
 import { deskApi, isDeskApiConfigured } from "@/features/deskCompanion/client";
 import {
   deskIntegrationStatus,
@@ -17,8 +24,17 @@ export type IntegrationStatuses = {
   whatsapp: WhatsAppStatus | null;
   google: GoogleStatus | null;
   desk: DeskIntegrationStatus | null;
+  /** Pending WhatsApp suggestions, ready for the Home review card. */
+  review: GroupCandidateItem[];
+  /** The live sync's saved mode, or null until the snapshot loads. */
+  reviewMode: LiveReviewMode | null;
   /** One clock for every relative timestamp on the screen. */
   checkedAt: number;
+  decideReview: (
+    id: string,
+    decision: "confirm" | "reject",
+  ) => Promise<DecisionOutcome>;
+  setReviewMode: (mode: LiveReviewMode) => Promise<{ error: string | null }>;
 };
 
 /**
@@ -31,6 +47,18 @@ export function useIntegrationStatuses(): IntegrationStatuses {
   const [google, setGoogle] = useState<GoogleStatus | null>(null);
   const [desk, setDesk] = useState<DeskIntegrationStatus | null>(null);
   const [checkedAt, setCheckedAt] = useState(0);
+  const [review, setReview] = useState<GroupCandidateItem[]>([]);
+  const [reviewMode, setReviewModeState] = useState<LiveReviewMode | null>(null);
+  const reviewRef = useRef<GroupCandidateItem[]>([]);
+  const modeRef = useRef<LiveReviewMode | null>(null);
+
+  const applyReview = useCallback((next: GroupCandidateItem[]) => {
+    reviewRef.current = next;
+    setReview(next);
+    setWhatsapp((current) =>
+      current === null ? current : { ...current, pending: next.length },
+    );
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -46,6 +74,9 @@ export function useIntegrationStatuses(): IntegrationStatuses {
           lastSyncedAt: null,
           checkedAt: now,
         });
+        applyReview([]);
+        modeRef.current = null;
+        setReviewModeState(null);
       } else {
         void whatsappApi
           .getSnapshot()
@@ -62,6 +93,9 @@ export function useIntegrationStatuses(): IntegrationStatuses {
               lastSyncedAt: stamps.length > 0 ? stamps[stamps.length - 1] : null,
               checkedAt: now,
             });
+            applyReview(snapshot.review);
+            modeRef.current = snapshot.reviewMode;
+            setReviewModeState(snapshot.reviewMode);
           })
           .catch(() => {
             if (!active) return;
@@ -72,6 +106,9 @@ export function useIntegrationStatuses(): IntegrationStatuses {
               lastSyncedAt: null,
               checkedAt: now,
             });
+            applyReview([]);
+            modeRef.current = null;
+            setReviewModeState(null);
           });
       }
 
@@ -114,8 +151,56 @@ export function useIntegrationStatuses(): IntegrationStatuses {
       return () => {
         active = false;
       };
-    }, []),
+    }, [applyReview]),
   );
 
-  return { whatsapp, google, desk, checkedAt };
+  const decideReview = useCallback(
+    async (
+      id: string,
+      decision: "confirm" | "reject",
+    ): Promise<DecisionOutcome> => {
+      const outcome = await decideCandidate(
+        whatsappApi,
+        reviewRef.current,
+        id,
+        decision,
+      );
+      applyReview(outcome.review);
+      return outcome;
+    },
+    [applyReview],
+  );
+
+  const setReviewMode = useCallback(
+    async (mode: LiveReviewMode): Promise<{ error: string | null }> => {
+      const previous = modeRef.current;
+      modeRef.current = mode;
+      setReviewModeState(mode);
+      try {
+        await whatsappApi.setReviewMode(mode);
+        return { error: null };
+      } catch (error) {
+        modeRef.current = previous;
+        setReviewModeState(previous);
+        return {
+          error:
+            error instanceof WhatsAppApiError
+              ? error.message
+              : "Couldn't save the review mode. Try again.",
+        };
+      }
+    },
+    [],
+  );
+
+  return {
+    whatsapp,
+    google,
+    desk,
+    review,
+    reviewMode,
+    checkedAt,
+    decideReview,
+    setReviewMode,
+  };
 }

@@ -1628,6 +1628,7 @@ export type Database = {
           last_error: string | null
           link_method: string
           requested_at: string | null
+          review_mode: string
           status: string
           updated_at: string
           user_id: string
@@ -1640,6 +1641,7 @@ export type Database = {
           last_error?: string | null
           link_method?: string
           requested_at?: string | null
+          review_mode?: string
           status?: string
           updated_at?: string
           user_id: string
@@ -1652,6 +1654,7 @@ export type Database = {
           last_error?: string | null
           link_method?: string
           requested_at?: string | null
+          review_mode?: string
           status?: string
           updated_at?: string
           user_id?: string

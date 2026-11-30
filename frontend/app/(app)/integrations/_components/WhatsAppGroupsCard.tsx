@@ -54,6 +54,7 @@ const GUEST_SNAPSHOT: GroupSyncSnapshot = {
   pairing: null,
   groups: [],
   review: [],
+  reviewMode: "balanced",
 };
 
 /**
@@ -128,6 +129,7 @@ export function WhatsAppGroupsCard({
               qr: result.qr,
               pairing: result.pairing,
               review: result.review,
+              reviewMode: result.reviewMode,
               // Keep the optimistic value of any group mid-toggle.
               groups: result.groups.map((group) =>
                 togglingRef.current.has(group.id)

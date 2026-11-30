@@ -22,6 +22,7 @@ import {
 import { groupPill, indexedFilesLabel } from "@/features/home/homeValues";
 import { useIntegrationStatuses } from "@/features/workspace/useIntegrationStatuses";
 import { useWorkspaceCounts } from "@/features/workspace/useWorkspaceCounts";
+import { HomeReviewSection } from "@/features/whatsappGroups/HomeReviewSection";
 import { REGISTRY_ICONS } from "@/features/workspace/icons";
 import { IntegrationRows } from "@/features/workspace/IntegrationRows";
 import { MotionEnter } from "@/motion/MotionEnter";
@@ -40,7 +41,16 @@ export default function HomeScreen() {
   const router = useRouter();
   const { profile } = useAuth();
   const counts = useWorkspaceCounts();
-  const { whatsapp, google, desk, checkedAt } = useIntegrationStatuses();
+  const {
+    whatsapp,
+    google,
+    desk,
+    checkedAt,
+    review,
+    reviewMode,
+    decideReview,
+    setReviewMode,
+  } = useIntegrationStatuses();
   const [planned, setPlanned] = useState<PlannedItem | null>(null);
 
   const context = { whatsapp, google, desk };
@@ -164,6 +174,18 @@ export default function HomeScreen() {
         title="Home"
         description="Your tools, integrations and study assistant."
       />
+
+      {review.length > 0 && reviewMode !== null ? (
+        <MotionEnter index={0}>
+          <HomeReviewSection
+            items={review}
+            mode={reviewMode}
+            onDecide={decideReview}
+            onMode={setReviewMode}
+            onOpen={() => router.push("/whatsapp-groups")}
+          />
+        </MotionEnter>
+      ) : null}
 
       <MotionEnter index={1}>
         <Pressable

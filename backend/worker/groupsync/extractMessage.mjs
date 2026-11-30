@@ -234,6 +234,7 @@ export async function extractMessage(deps, rawMessageId, attempt = {}) {
       dateOrder: ctx.dateOrder,
       now,
       threshold,
+      mode: ctx.reviewMode,
       subjects: ctx.subjects,
       messageText: message.raw_text,
       rawFingerprint: message.fingerprint,
@@ -253,11 +254,17 @@ export async function extractMessage(deps, rawMessageId, attempt = {}) {
 
       const description = `From WhatsApp${ctx.groupName ? ` (${ctx.groupName})` : ""}: ${plan.evidence}`.slice(0, 500);
       if (plan.action === "auto") {
+        // Automatic mode is the only path that can reach an auto-add without a
+        // subject for a proposed course; create it now so the task is sorted.
+        let subjectId = plan.subjectId;
+        if (subjectId === null && plan.proposedSubjectName) {
+          subjectId = await repo.ensureSubject(message.user_id, plan.proposedSubjectName);
+        }
         const base = {
           userId: message.user_id,
           title: plan.title,
           description,
-          subjectId: plan.subjectId,
+          subjectId,
           ref: plan.ref,
           messageId: message.id,
           confidence: plan.confidence,

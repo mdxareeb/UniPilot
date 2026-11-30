@@ -45,6 +45,22 @@ export const GROUP_SYNC_STATE_LABELS: Record<GroupSyncState, string> = {
   error: "Link failed",
 };
 
+/** The live sync's review modes (`whatsapp_sessions.review_mode`). */
+export const LIVE_REVIEW_MODES = ["manual", "balanced", "automatic"] as const;
+export type LiveReviewMode = (typeof LIVE_REVIEW_MODES)[number];
+
+export const LIVE_REVIEW_MODE_LABELS: Record<LiveReviewMode, string> = {
+  manual: "Ask me first",
+  balanced: "Review uncertain",
+  automatic: "Auto-add",
+};
+
+export function parseLiveReviewMode(value: unknown): LiveReviewMode {
+  return (LIVE_REVIEW_MODES as readonly string[]).includes(value as string)
+    ? (value as LiveReviewMode)
+    : "balanced";
+}
+
 export type SessionFacts = Pick<
   SessionRow,
   | "status"
@@ -229,6 +245,8 @@ export type GroupSyncSnapshot = {
   groups: MonitoredGroupItem[];
   /** Pending suggestions awaiting the student's decision. */
   review: GroupCandidateItem[];
+  /** The student's live-sync review mode. */
+  reviewMode: LiveReviewMode;
 };
 
 export const EMPTY_GROUP_SYNC: GroupSyncSnapshot = {
@@ -238,6 +256,7 @@ export const EMPTY_GROUP_SYNC: GroupSyncSnapshot = {
   pairing: null,
   groups: [],
   review: [],
+  reviewMode: "balanced",
 };
 
 /** Alphabetical, active groups first, so what is being captured is on top. */

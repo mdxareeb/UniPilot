@@ -52,6 +52,18 @@ describe("request shape", () => {
     ]);
   });
 
+  it("posts the chosen review mode", async () => {
+    const calls: Call[] = [];
+    await make(fakeFetch(200, { ok: true }, calls)).setReviewMode("automatic");
+    expect(calls[0].url).toBe(
+      "https://api.test/api/integrations/whatsapp-groups/review-mode",
+    );
+    expect(calls[0].init.method).toBe("POST");
+    expect(JSON.parse(String(calls[0].init.body))).toEqual({
+      mode: "automatic",
+    });
+  });
+
   it("returns the disconnect notice when the server sends one", async () => {
     expect(await make(fakeFetch(200, { ok: true, notice: "Also remove it on your phone." })).disconnect()).toEqual({
       notice: "Also remove it on your phone.",
@@ -137,6 +149,7 @@ describe("parseSnapshot", () => {
         groupName: "CS 2026",
       },
     ],
+    reviewMode: "automatic",
   };
 
   it("reads a full snapshot", () => {
@@ -145,6 +158,16 @@ describe("parseSnapshot", () => {
     expect(snapshot?.pairing).toEqual({ code: "ABCD1234", expiresAt: "2026-11-19T12:00:00Z" });
     expect(snapshot?.groups).toHaveLength(1);
     expect(snapshot?.review[0].title).toBe("Submit lab 3");
+    expect(snapshot?.reviewMode).toBe("automatic");
+  });
+
+  it("falls back to balanced for an unknown review mode", () => {
+    expect(parseSnapshot({ ...valid, reviewMode: "turbo" })?.reviewMode).toBe(
+      "balanced",
+    );
+    expect(parseSnapshot({ ...valid, reviewMode: undefined })?.reviewMode).toBe(
+      "balanced",
+    );
   });
 
   it("rejects an unknown state or a non-object instead of half-rendering", () => {

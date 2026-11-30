@@ -6,7 +6,7 @@ import { isApiConfigured, whatsappApi, writeGroupActive } from "./client";
 import { toggleGroup } from "./groupToggle";
 import { decideCandidate, type DecisionOutcome } from "./reviewActions";
 import { pollDelayMs } from "./stateView";
-import type { GroupSyncSnapshot } from "./types";
+import type { GroupSyncSnapshot, LiveReviewMode } from "./types";
 
 export type ActionResult = { error: string | null; notice?: string | null };
 
@@ -129,6 +129,31 @@ export function useGroupSync() {
     [],
   );
 
+  const setReviewMode = useCallback(
+    async (mode: LiveReviewMode): Promise<ActionResult> => {
+      const current = latest.current;
+      if (current === null) return { error: null };
+      const next = { ...current, reviewMode: mode };
+      latest.current = next;
+      setSnapshot(next);
+      try {
+        await whatsappApi.setReviewMode(mode);
+        return { error: null };
+      } catch (error) {
+        const rolledBack = { ...current, reviewMode: current.reviewMode };
+        latest.current = rolledBack;
+        setSnapshot(rolledBack);
+        return {
+          error:
+            error instanceof WhatsAppApiError
+              ? error.message
+              : "Couldn't save the review mode. Try again.",
+        };
+      }
+    },
+    [],
+  );
+
   return {
     configured: isApiConfigured,
     snapshot,
@@ -138,5 +163,6 @@ export function useGroupSync() {
     disconnect,
     setGroup,
     decide,
+    setReviewMode,
   };
 }

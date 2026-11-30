@@ -18,6 +18,18 @@ import { resolveWhen } from "./whenResolver.mjs";
 
 export const DEFAULT_AUTO_APPROVE_THRESHOLD = 0.85;
 
+/**
+ * The student's live-sync choice. `manual` sends every non-skipped item to
+ * review; `balanced` is the historical confident-items-add behavior; and
+ * `automatic` adds every safe item, including low-confidence and undated
+ * tasks. Events without a usable date are still skipped in every mode.
+ */
+export const REVIEW_MODES = ["manual", "balanced", "automatic"];
+
+export function readReviewMode(value) {
+  return REVIEW_MODES.includes(value) ? value : "balanced";
+}
+
 /** Penalty when the subject match was ambiguous. */
 const AMBIGUOUS_SUBJECT_PENALTY = 0.1;
 /** A task with no resolvable date is useful but vague. */
@@ -54,6 +66,7 @@ export function itemRef({ rawFingerprint, type, title, startAt }) {
  * @param {'DMY'|'MDY'} ctx.dateOrder
  * @param {Date}   ctx.now
  * @param {number} ctx.threshold
+ * @param {'manual'|'balanced'|'automatic'} [ctx.mode]
  * @param {Array}  ctx.subjects
  * @param {string} ctx.messageText
  * @param {string} ctx.rawFingerprint
@@ -61,6 +74,7 @@ export function itemRef({ rawFingerprint, type, title, startAt }) {
  */
 export function planItems(extraction, ctx) {
   const plans = [];
+  const mode = readReviewMode(ctx.mode);
   for (const item of extraction.items ?? []) {
     const kind = TASK_TYPES.has(item.type) ? "task" : "event";
     const when = resolveWhen(item.when, {
@@ -113,17 +127,29 @@ export function planItems(extraction, ctx) {
       (kind === "task" && !dated) ||
       confidence < ctx.threshold;
 
+    // The student's mode overrides the confidence route, but never the skips
+    // above: an event with no date cannot be placed on a calendar in any mode.
+    const forced =
+      mode === "manual" ? "review" : mode === "automatic" ? "auto" : null;
+    const action = forced ?? (needsReview ? "review" : "auto");
+    const reason =
+      forced === "review"
+        ? "manual_mode"
+        : forced === "auto"
+          ? "automatic_mode"
+          : needsReview
+            ? subject.proposedName
+              ? "new_subject"
+              : subject.ambiguous
+                ? "ambiguous_subject"
+                : kind === "task" && !dated
+                  ? "undated"
+                  : "low_confidence"
+            : "confident";
+
     plans.push({
-      action: needsReview ? "review" : "auto",
-      reason: needsReview
-        ? subject.proposedName
-          ? "new_subject"
-          : subject.ambiguous
-            ? "ambiguous_subject"
-            : kind === "task" && !dated
-              ? "undated"
-              : "low_confidence"
-        : "confident",
+      action,
+      reason,
       kind,
       type: item.type,
       eventType: kind === "event" ? EVENT_TYPE[item.type] : null,

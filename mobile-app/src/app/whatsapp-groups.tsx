@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
 
 import { AppText } from "@/components/AppText";
+import { Card } from "@/components/ui/Card";
 import { StatusPill, type StatusTone } from "@/components/ui/StatusPill";
 import { AppButton } from "@/components/ui/AppButton";
 import { Notice } from "@/components/Notice";
@@ -14,6 +15,7 @@ import { GroupsCard } from "@/features/whatsappGroups/GroupsCard";
 import { PairingCodeCard } from "@/features/whatsappGroups/PairingCodeCard";
 import { PhoneLinkForm } from "@/features/whatsappGroups/PhoneLinkForm";
 import { ReviewCard } from "@/features/whatsappGroups/ReviewCard";
+import { ReviewModePicker } from "@/features/whatsappGroups/ReviewModePicker";
 import { effectiveView } from "@/features/whatsappGroups/stateView";
 import { useGroupSync } from "@/features/whatsappGroups/useGroupSync";
 import { MotionEnter } from "@/motion/MotionEnter";
@@ -178,14 +180,12 @@ export default function WhatsAppGroupsScreen() {
 
           {view.showGroups ? (
             <MotionEnter index={3}>
-              <AppText
-                variant="caps"
-                color={theme.colors.mutedForeground}
-                style={SECTION_LABEL}
-              >
-                Groups
-              </AppText>
-              <GroupsCard groups={snapshot.groups} onToggle={sync.setGroup} />
+              <Card padding={theme.spacing.lg}>
+                <ReviewModePicker
+                  mode={snapshot.reviewMode}
+                  onChange={sync.setReviewMode}
+                />
+              </Card>
             </MotionEnter>
           ) : null}
 
@@ -199,6 +199,19 @@ export default function WhatsAppGroupsScreen() {
                 Needs your review
               </AppText>
               <ReviewCard items={snapshot.review} onDecide={sync.decide} />
+            </MotionEnter>
+          ) : null}
+
+          {view.showGroups ? (
+            <MotionEnter index={5}>
+              <AppText
+                variant="caps"
+                color={theme.colors.mutedForeground}
+                style={SECTION_LABEL}
+              >
+                Groups
+              </AppText>
+              <GroupsCard groups={snapshot.groups} onToggle={sync.setGroup} />
             </MotionEnter>
           ) : null}
         </>

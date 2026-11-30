@@ -37,6 +37,7 @@ export function createMemoryRepo({ message = makeMessage(), context = {}, docume
     tasks: [],
     events: [],
     candidates: [],
+    subjects: [],
     documentUpdates: [],
     deletedDocuments: [],
     indexing: [],
@@ -48,10 +49,15 @@ export function createMemoryRepo({ message = makeMessage(), context = {}, docume
   const ctx = {
     timeZone: "Asia/Kolkata",
     dateOrder: "DMY",
+    reviewMode: "balanced",
     subjects: SUBJECTS,
     groupName: "CS301 2026",
     ...context,
   };
+  // Each fake gets its own subject list so ensureSubject cannot leak between
+  // tests (the module-level SUBJECTS array is shared).
+  ctx.subjects = [...(context.subjects ?? SUBJECTS)];
+  state.subjects = ctx.subjects;
 
   const repo = {
     state,
@@ -80,6 +86,19 @@ export function createMemoryRepo({ message = makeMessage(), context = {}, docume
     },
     async candidateExists(_userId, ref) {
       return state.candidates.some((c) => c.ref === ref);
+    },
+    async ensureSubject(_userId, name) {
+      const clean = String(name).trim();
+      const existing = ctx.subjects.find((subject) => subject.name === clean);
+      if (existing) return existing.id;
+      const created = {
+        id: `sub-new-${state.subjects.length + 1}`,
+        name: clean,
+        course_code: null,
+        aliases: [],
+      };
+      state.subjects.push(created);
+      return created.id;
     },
     async insertTask(rec) {
       if (state.tasks.some((t) => t.ref === rec.ref)) return "duplicate";
