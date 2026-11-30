@@ -31,10 +31,14 @@ import { ScopeBar } from "@/features/askAi/components/ScopeBar";
 import { ScopePickerSheet, type ScopePickerKind } from "@/features/askAi/components/ScopePickerSheet";
 import { SourceSheet } from "@/features/askAi/components/SourceSheet";
 import { StarterPrompts } from "@/features/askAi/components/StarterPrompts";
+import { saveAskAiUpload } from "@/features/askAi/askAiUpload";
+import { askAiUploadPlan, ASK_AI_UPLOAD_COPY } from "@/features/askAi/uploadPlan";
 import type { CitationGroup } from "@/features/askAi/citations";
 import { CHAT_COPY } from "@/features/askAi/chatValues";
 import { ALL_SCOPE } from "@/features/askAi/scope";
 import { useAskAi } from "@/features/askAi/useAskAi";
+import { waitForDocumentIndexed } from "@/features/fileTools/fileToolsApi";
+import { pickAnyStudioFile } from "@/features/fileTools/fileStudio";
 import { normalizeRouteParam } from "@/features/fileTools/fileInspector";
 
 /**
@@ -85,6 +89,11 @@ export default function AskScreen() {
   const [scopePicker, setScopePicker] = useState<ScopePickerKind | null>(null);
   const [source, setSource] = useState<CitationGroup | null>(null);
   const [handoffNotice, setHandoffNotice] = useState<string | null>(null);
+  const [uploadBusy, setUploadBusy] = useState<
+    "picking" | "saving" | "indexing" | null
+  >(null);
+  const [uploadNotice, setUploadNotice] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const params = useLocalSearchParams<{
     documentId?: string;
     name?: string;
@@ -137,21 +146,29 @@ export default function AskScreen() {
     !workspaceLoading && workspaceError === null && indexedCount === 0;
   const composerDisabled =
     sending ||
+    uploadBusy !== null ||
     workspaceLoading ||
     workspaceError !== null ||
     noMaterials ||
     aiBlocked ||
     checkingStatus;
 
-  const placeholder = aiBlocked
-    ? "AI is not configured on the server"
-    : noMaterials
-      ? "Upload a course file to start"
-      : workspaceError !== null
-        ? "Materials unavailable"
-        : checkingStatus
-          ? "Checking the assistant…"
-          : CHAT_COPY.COMPOSER_PLACEHOLDER;
+  const placeholder =
+    uploadBusy === "picking"
+      ? "Choosing a file…"
+      : uploadBusy === "saving"
+        ? "Uploading for Ask AI…"
+        : uploadBusy === "indexing"
+          ? "Indexing the file…"
+          : aiBlocked
+            ? "AI is not configured on the server"
+            : noMaterials
+              ? "Upload a course file to start"
+              : workspaceError !== null
+                ? "Materials unavailable"
+                : checkingStatus
+                  ? "Checking the assistant…"
+                  : CHAT_COPY.COMPOSER_PLACEHOLDER;
 
   const scopeSentence =
     scope.kind === "all"
@@ -174,6 +191,8 @@ export default function AskScreen() {
       const text = (content ?? draft).trim();
       if (text === "") return;
       setDraft("");
+      setUploadNotice(null);
+      setUploadError(null);
       Keyboard.dismiss();
       void send(text, failed?.optimisticId);
     },
@@ -188,6 +207,8 @@ export default function AskScreen() {
 
   const startNewChat = useCallback(() => {
     setDraft("");
+    setUploadNotice(null);
+    setUploadError(null);
     newChat();
   }, [newChat]);
 
@@ -195,6 +216,8 @@ export default function AskScreen() {
     (kind: "all" | "subject" | "document") => {
       if (sending) return;
       setHandoffNotice(null);
+      setUploadNotice(null);
+      setUploadError(null);
       if (kind === "all") {
         chooseScope(ALL_SCOPE);
         return;
@@ -203,6 +226,88 @@ export default function AskScreen() {
     },
     [chooseScope, sending],
   );
+
+  /**
+   * Upload from the composer: the file goes through the same materials
+   * reserve/upload/finalize path as File Studio, then the chat moves to that
+   * document as soon as the worker reports it indexed.
+   */
+  const uploadFile = useCallback(async () => {
+    if (sending || uploadBusy !== null) return;
+    setUploadError(null);
+    setUploadNotice(null);
+    setUploadBusy("picking");
+
+    try {
+      const picked = await pickAnyStudioFile();
+      if (picked.error !== null) {
+        setUploadError(picked.error);
+        return;
+      }
+      if (picked.file === null) return;
+
+      const file = picked.file;
+      if (askAiUploadPlan(file.name, file.mimeType) === null) {
+        setUploadError(ASK_AI_UPLOAD_COPY.UNSUPPORTED);
+        return;
+      }
+
+      setUploadBusy("saving");
+      setUploadNotice(`Uploading ${file.name} for Ask AI…`);
+      const result = await saveAskAiUpload(
+        file,
+        scope.kind === "subject" ? scope.id : null,
+      );
+
+      if (result.status === "error" || result.documentId === null) {
+        setUploadError(result.error ?? ASK_AI_UPLOAD_COPY.FAILED);
+        return;
+      }
+      if (result.status === "saved_not_searchable") {
+        setUploadError(
+          result.error ??
+            "The file was saved, but it couldn't be made searchable yet.",
+        );
+        return;
+      }
+
+      const documentId = result.documentId;
+      let status: "indexed" | "failed" | "timeout" = "indexed";
+      if (result.status !== "indexed") {
+        setUploadBusy("indexing");
+        setUploadNotice(`Indexing ${file.name} so Ask AI can read it…`);
+        status = await waitForDocumentIndexed(documentId, 15_000);
+      }
+
+      await refreshWorkspace();
+
+      if (status === "indexed") {
+        chooseScope({ kind: "document", id: documentId, name: file.name });
+        setUploadNotice(
+          `${file.name} is ready. Ask your first question about it below.`,
+        );
+      } else if (status === "failed") {
+        setUploadError(
+          "The file was saved, but indexing failed. Open Course Materials for details.",
+        );
+      } else {
+        chooseScope(ALL_SCOPE);
+        setUploadNotice(
+          `${file.name} is saved and still indexing. It will appear under Document when ready.`,
+        );
+      }
+    } catch {
+      setUploadError(ASK_AI_UPLOAD_COPY.FAILED);
+    } finally {
+      setUploadBusy(null);
+    }
+  }, [
+    chooseScope,
+    refreshWorkspace,
+    scope,
+    sending,
+    uploadBusy,
+  ]);
 
   const showThread = messages.length > 0 || sending || failed !== null;
 
@@ -286,6 +391,11 @@ export default function AskScreen() {
               <Notice>{handoffNotice}</Notice>
             ) : null}
 
+            {uploadNotice !== null ? <Notice>{uploadNotice}</Notice> : null}
+            {uploadError !== null ? (
+              <Notice tone="error">{uploadError}</Notice>
+            ) : null}
+
             {notice !== null ? (
               <View style={{ gap: theme.spacing.sm }}>
                 <Notice tone={notice.tone}>{notice.message}</Notice>
@@ -346,8 +456,20 @@ export default function AskScreen() {
                   footnote="A file becomes searchable after it finishes indexing."
                 />
                 <AppButton
-                  label={CHAT_COPY.MATERIALS_LINK}
+                  label={
+                    uploadBusy === null
+                      ? "Upload a file for Ask AI"
+                      : "Uploading…"
+                  }
                   variant="primary"
+                  loading={uploadBusy !== null}
+                  disabled={uploadBusy !== null}
+                  onPress={() => void uploadFile()}
+                  fullWidth
+                />
+                <AppButton
+                  label={CHAT_COPY.MATERIALS_LINK}
+                  variant="secondary"
                   onPress={() => router.push("/materials")}
                   fullWidth
                 />
@@ -516,6 +638,11 @@ export default function AskScreen() {
                 onSend={() => submit()}
                 disabled={composerDisabled}
                 placeholder={placeholder}
+                onUpload={() => void uploadFile()}
+                uploading={uploadBusy !== null}
+                uploadDisabled={
+                  sending || workspaceLoading || workspaceError !== null
+                }
               />
             </View>
           </View>
