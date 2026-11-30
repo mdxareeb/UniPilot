@@ -30,11 +30,17 @@ export function useDeskAutoFocus() {
       if (!alive || session === null) return;
       if (session.triggerSource !== "wifi_hotspot") return;
       if (handled.current === session.clientSessionUuid) return;
-      handled.current = session.clientSessionUuid;
-      router.navigate({
-        pathname: "/tools/focus",
-        params: { resume: "1" },
-      });
+      try {
+        router.navigate({
+          pathname: "/tools/focus",
+          params: { resume: "1" },
+        });
+        // Mark handled only after a successful navigation attempt; a router
+        // that is not mounted yet must not swallow the board's session.
+        handled.current = session.clientSessionUuid;
+      } catch {
+        // Retry on the next poll.
+      }
     };
 
     const start = () => {
@@ -49,7 +55,10 @@ export function useDeskAutoFocus() {
       }
     };
 
-    if (AppState.currentState === "active") start();
+    // Start regardless of the initial AppState value: Android can report
+    // "unknown" before the first change event, and a missed start would leave
+    // the watcher idle for the rest of the process lifetime.
+    start();
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") start();
       else stop();
