@@ -365,6 +365,10 @@ export function PairDeskSheet({
             secureTextEntry
             autoCapitalize="none"
           />
+          <AppText variant="mono" color={theme.colors.mutedForeground}>
+            For automatic focus, use your phone&apos;s 2.4 GHz hotspot and keep it
+            on. The board reconnects on its own when the hotspot is in range.
+          </AppText>
           <Input
             label="Desk API URL"
             value={form.apiBaseUrl}

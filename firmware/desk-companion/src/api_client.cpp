@@ -83,6 +83,8 @@ DeviceSummary ApiClient::fetchSummary() {
   if (deserializeJson(doc, body) != DeserializationError::Ok) return summary;
   summary.focusMinutes = doc["focusMinutes"] | 25;
   summary.breakMinutes = doc["breakMinutes"] | 5;
+  summary.autoFocus = doc["autoFocusEnabled"] | true;
+  summary.dnd = doc["dndEnabled"] | false;
   summary.hasUrgentDeadline = doc["hasUrgentDeadline"] | false;
   if (doc["nextDueInMinutes"].is<int>()) {
     summary.hasNextDue = true;

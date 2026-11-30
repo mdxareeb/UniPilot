@@ -37,7 +37,8 @@ export type FocusSessionStatus = "active" | "completed" | "abandoned";
 export type FocusTriggerSource =
   | "ble_proximity"
   | "hardware_button"
-  | "mobile_manual";
+  | "mobile_manual"
+  | "wifi_hotspot";
 
 export type FocusSessionDraft = {
   clientSessionUuid: string;
@@ -274,7 +275,8 @@ export function parseFocusSessionBody(
   if (
     (rawTrigger !== "ble_proximity" &&
       rawTrigger !== "hardware_button" &&
-      rawTrigger !== "mobile_manual") ||
+      rawTrigger !== "mobile_manual" &&
+      rawTrigger !== "wifi_hotspot") ||
     !options.allowedTriggers.includes(rawTrigger)
   ) {
     return { ok: false, error: DESK_DEVICE_COPY.INVALID };

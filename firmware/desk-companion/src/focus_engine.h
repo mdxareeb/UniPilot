@@ -64,6 +64,8 @@ class FocusEngine {
   bool autoFocus_ = true;
   bool dnd_ = false;
   bool provisioned_ = false;
+  bool lastWifiConnected_ = false;
+  bool autoFocusPending_ = false;
 
   DeviceSummary summary_;
   uint32_t lastSummaryAttemptAt_ = 0;

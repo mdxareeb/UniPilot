@@ -164,6 +164,7 @@ The hosted project is production.
 | `20261127090500_desk_companion_rpcs.sql` | Service-only atomic `pair_desk_device`, tiny `device_summary` and `focus_today_minutes` RPCs |
 | `20261130141000_service_role_grants.sql` | Restore Supabase's standard schema-wide `service_role` grants so a rebuilt hosted project can run the worker, bridge and Bearer routes (fixes `42501`) |
 | `20261130152000_whatsapp_live_review_mode.sql` | Live sync review mode on `whatsapp_sessions` (`manual`/`balanced`/`automatic`, default `balanced`); separates the live setting from the export flow's `integration_connections.review_mode` |
+| `20261130161000_focus_wifi_hotspot.sql` | Adds the `wifi_hotspot` focus trigger and puts `autoFocusEnabled`/`dndEnabled` in the device summary so the board follows the app's switches |
 | `qa/desk-companion-schema-check.sql` | Rolled-back SQL proof of Desk Companion RLS/column grants, token/session ACLs, owner guards and one-active-session |
 | `qa/google-calendar-schema-check.sql` | Rolled-back SQL proof of the Google Calendar contract (RLS isolation, state table unreachable, calendar defaults, provenance/export-id locks, disconnect semantics) |
 | `qa/whatsapp-group-sync-ingest-check.sql` | Rolled-back SQL proof of the ingest RPCs (active-only, replay no-op, ids-only jobs, owner scoping, grants) |

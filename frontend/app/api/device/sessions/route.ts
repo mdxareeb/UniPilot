@@ -32,7 +32,7 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const parsed = parseFocusSessionBody(parsedBody.body, {
-    allowedTriggers: ["hardware_button", "ble_proximity"],
+    allowedTriggers: ["hardware_button", "ble_proximity", "wifi_hotspot"],
     forcedDeviceId: auth.deviceId,
   });
   if (!parsed.ok) {

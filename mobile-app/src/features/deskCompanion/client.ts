@@ -43,7 +43,9 @@ export async function readActiveFocusSession(): Promise<ActiveFocusSession | nul
 
   const { data, error } = await supabase
     .from("focus_sessions")
-    .select("client_session_uuid, planned_minutes, started_at, device_id")
+    .select(
+      "client_session_uuid, planned_minutes, started_at, device_id, trigger_source",
+    )
     .eq("user_id", userId)
     .eq("status", "active")
     .maybeSingle();
@@ -51,12 +53,17 @@ export async function readActiveFocusSession(): Promise<ActiveFocusSession | nul
 
   const plannedMinutes = data.planned_minutes;
   const startedAt = Date.parse(data.started_at);
+  const triggerSource = data.trigger_source;
   if (
     typeof data.client_session_uuid !== "string" ||
     !Number.isInteger(plannedMinutes) ||
     plannedMinutes < 1 ||
     plannedMinutes > 240 ||
-    !Number.isFinite(startedAt)
+    !Number.isFinite(startedAt) ||
+    (triggerSource !== "ble_proximity" &&
+      triggerSource !== "hardware_button" &&
+      triggerSource !== "mobile_manual" &&
+      triggerSource !== "wifi_hotspot")
   ) {
     return null;
   }
@@ -65,5 +72,6 @@ export async function readActiveFocusSession(): Promise<ActiveFocusSession | nul
     plannedMinutes,
     startedAt: new Date(startedAt).toISOString(),
     deviceId: data.device_id,
+    triggerSource,
   };
 }

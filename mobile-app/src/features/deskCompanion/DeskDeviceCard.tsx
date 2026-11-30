@@ -184,8 +184,8 @@ export function DeskDeviceCard({
         ) : null}
 
         <SettingRow
-          label="Auto-focus nearby"
-          description="Offer a focus block when the phone finds this desk."
+          label="Auto-focus on hotspot"
+          description="Start a focus block when the board joins your phone hotspot."
           value={device.autoFocusEnabled}
           disabled={pending !== null}
           onChange={(value) => void change({ autoFocusEnabled: value }, "autoFocusEnabled")}

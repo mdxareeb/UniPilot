@@ -7,6 +7,8 @@ struct DeviceSummary {
   int status = 0;
   uint16_t focusMinutes = 25;
   uint16_t breakMinutes = 5;
+  bool autoFocus = true;
+  bool dnd = false;
   bool hasUrgentDeadline = false;
   bool hasNextDue = false;
   uint32_t nextDueMinutes = 0;

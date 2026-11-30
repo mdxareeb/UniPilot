@@ -39,6 +39,11 @@ export type PairBoardResult = {
 };
 
 export type FocusSessionStatus = "active" | "completed" | "abandoned";
+export type FocusTriggerSource =
+  | "ble_proximity"
+  | "hardware_button"
+  | "mobile_manual"
+  | "wifi_hotspot";
 
 export type FocusSessionDraft = {
   clientSessionUuid: string;
@@ -61,6 +66,7 @@ export type ActiveFocusSession = {
   plannedMinutes: number;
   startedAt: string;
   deviceId: string | null;
+  triggerSource: FocusTriggerSource;
 };
 
 export type BoardInfo = {

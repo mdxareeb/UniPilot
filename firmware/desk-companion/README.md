@@ -55,6 +55,11 @@ BLE advertises while idle.
   and a one-time device token over BLE. The board joins the network, verifies
   `GET /api/device/summary`, stores NVS, replies `saved`, and reboots.
 - **Idle**: LED breathes; BOOT starts the configured focus block.
+- **Hotspot auto-focus**: when Auto-focus is enabled and the board joins its
+  stored Wi-Fi (the phone hotspot), it starts one focus block with the
+  `wifi_hotspot` trigger. It starts at most once per connection: finishing a
+  block does not immediately start another, while leaving and re-entering range
+  does. It waits for the API summary and a valid clock before starting.
 - **Focus**: LED solid; BOOT pauses; short press again resumes; completion is
   written to `/api/device/sessions` as a completed session.
 - **Break**: LED double-blinks; BOOT ends it.

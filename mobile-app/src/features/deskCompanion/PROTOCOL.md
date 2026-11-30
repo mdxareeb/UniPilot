@@ -121,6 +121,10 @@ Control during setup and on Command for the phone's unpair flow.
 {"op":"identify","seconds":10}
 ```
 
+When `autoFocus` is on, the board may also start a focus block itself after it
+joins the provisioned hotspot. That session is written with
+`trigger_source = "wifi_hotspot"`; it is not a BLE command.
+
 `clientId` is the same idempotency key the phone uses with
 `POST /api/mobile/focus/sessions` when a session starts on hardware.
 

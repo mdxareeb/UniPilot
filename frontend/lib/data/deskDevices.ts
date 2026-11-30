@@ -60,6 +60,8 @@ export type MobileDeskSnapshot = {
 export type DeviceSummary = {
   focusMinutes: number;
   breakMinutes: number;
+  autoFocusEnabled: boolean;
+  dndEnabled: boolean;
   hasUrgentDeadline: boolean;
   nextDueInMinutes: number | null;
   todayPendingCount: number;
@@ -218,6 +220,8 @@ export async function getDeviceSummary(
   const record = data as Record<string, unknown>;
   const focusMinutes = record.focusMinutes;
   const breakMinutes = record.breakMinutes;
+  const autoFocusEnabled = record.autoFocusEnabled;
+  const dndEnabled = record.dndEnabled;
   const hasUrgentDeadline = record.hasUrgentDeadline;
   const nextDueInMinutes = record.nextDueInMinutes;
   const todayPendingCount = record.todayPendingCount;
@@ -225,6 +229,8 @@ export async function getDeviceSummary(
   if (
     typeof focusMinutes !== "number" ||
     typeof breakMinutes !== "number" ||
+    typeof autoFocusEnabled !== "boolean" ||
+    typeof dndEnabled !== "boolean" ||
     typeof hasUrgentDeadline !== "boolean" ||
     (nextDueInMinutes !== null && typeof nextDueInMinutes !== "number") ||
     typeof todayPendingCount !== "number" ||
@@ -235,6 +241,8 @@ export async function getDeviceSummary(
   return {
     focusMinutes,
     breakMinutes,
+    autoFocusEnabled,
+    dndEnabled,
     hasUrgentDeadline,
     nextDueInMinutes,
     todayPendingCount,

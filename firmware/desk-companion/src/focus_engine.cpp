@@ -105,12 +105,42 @@ void FocusEngine::loop() {
     refreshDaily();
   }
 
-  if (!provisioned_ || !wifi_->connected()) return;
+  if (wifi_ == nullptr) return;
+  const bool wifiConnected = wifi_->connected();
+  if (wifiConnected != lastWifiConnected_) {
+    lastWifiConnected_ = wifiConnected;
+    if (!wifiConnected) {
+      autoFocusPending_ = false;
+      // A reconnect must prove the API is reachable again before auto-start.
+      summary_.reachable = false;
+    } else {
+      // Get the clock/settings fresh instead of waiting for the idle interval.
+      forceSummary_ = true;
+      if (autoFocus_ && provisioned_ && phase_ == FocusPhase::Idle) {
+        autoFocusPending_ = true;
+      }
+    }
+  }
+
+  if (!provisioned_ || !wifiConnected) return;
 
   const uint32_t interval =
       phase_ == FocusPhase::Idle ? SUMMARY_IDLE_MS : SUMMARY_ACTIVE_MS;
   if (forceSummary_ || now - lastSummaryAttemptAt_ >= interval) {
     if (api_->configured()) pollSummary();
+  }
+
+  if (autoFocusPending_) {
+    if (phase_ != FocusPhase::Idle) {
+      // A session was started by another path while we waited; do not start
+      // a second one when it finishes on this connection.
+      autoFocusPending_ = false;
+    } else if (autoFocus_ && api_->configured() && time_->valid() &&
+               summary_.reachable) {
+      autoFocusPending_ = false;
+      Serial.println("[focus] auto-start on hotspot");
+      startFocus(focusMinutes_, "wifi_hotspot");
+    }
   }
 
   if (now - lastPendingAttemptAt_ >= PENDING_RETRY_MS) {
@@ -142,16 +172,31 @@ void FocusEngine::applySummary(const DeviceSummary& summary) {
   if (summary.serverTime.length() > 0) {
     time_->setFromServerTime(summary.serverTime.c_str());
   }
+
+  const bool autoChanged = autoFocus_ != summary.autoFocus;
+  const bool dndChanged = dnd_ != summary.dnd;
+  autoFocus_ = summary.autoFocus;
+  dnd_ = summary.dnd;
+  if (!autoFocus_) {
+    autoFocusPending_ = false;
+  } else if (autoChanged && phase_ == FocusPhase::Idle && wifi_ != nullptr &&
+             wifi_->connected()) {
+    // Enabling the switch while already on the hotspot starts the next block
+    // on this connection, without waiting for a disconnect.
+    autoFocusPending_ = true;
+  }
+
   const uint16_t nextFocus = clampFocus(summary.focusMinutes);
   const uint16_t nextBreak = clampBreak(summary.breakMinutes);
+  bool settingsChanged = autoChanged || dndChanged;
   if (phase_ == FocusPhase::Idle) {
-    const bool changed =
-        focusMinutes_ != nextFocus || breakMinutes_ != nextBreak;
+    settingsChanged =
+        settingsChanged || focusMinutes_ != nextFocus || breakMinutes_ != nextBreak;
     focusMinutes_ = nextFocus;
     breakMinutes_ = nextBreak;
-    if (changed && storage_ != nullptr) {
-      storage_->updateSettings(nextFocus, nextBreak, autoFocus_, dnd_);
-    }
+  }
+  if (settingsChanged && storage_ != nullptr) {
+    storage_->updateSettings(focusMinutes_, breakMinutes_, autoFocus_, dnd_);
   }
 }
 
@@ -176,6 +221,7 @@ void FocusEngine::onButton() {
 
 void FocusEngine::startFocus(uint16_t minutes, const char* trigger) {
   if (phase_ != FocusPhase::Idle) return;
+  autoFocusPending_ = false;
   const uint16_t planned = clampFocus(minutes == 0 ? focusMinutes_ : minutes);
   focusMinutes_ = planned;
   plannedMs_ = static_cast<uint32_t>(planned) * 60000UL;
@@ -187,7 +233,8 @@ void FocusEngine::startFocus(uint16_t minutes, const char* trigger) {
   const char* source = trigger;
   if (source == nullptr ||
       (strcmp(source, "hardware_button") != 0 &&
-       strcmp(source, "ble_proximity") != 0)) {
+       strcmp(source, "ble_proximity") != 0 &&
+       strcmp(source, "wifi_hotspot") != 0)) {
     source = "hardware_button";
   }
   strlcpy(trigger_, source, sizeof(trigger_));
@@ -369,10 +416,17 @@ void FocusEngine::refreshDaily() {
 
 void FocusEngine::setSettings(uint16_t focusMinutes, uint16_t breakMinutes,
                               bool autoFocus, bool dnd) {
+  const bool enablingAuto = autoFocus && !autoFocus_;
   focusMinutes_ = clampFocus(focusMinutes);
   breakMinutes_ = clampBreak(breakMinutes);
   autoFocus_ = autoFocus;
   dnd_ = dnd;
+  if (!autoFocus_) {
+    autoFocusPending_ = false;
+  } else if (enablingAuto && provisioned_ && phase_ == FocusPhase::Idle &&
+             wifi_ != nullptr && wifi_->connected()) {
+    autoFocusPending_ = true;
+  }
   if (storage_ != nullptr) {
     storage_->updateSettings(focusMinutes_, breakMinutes_, autoFocus_, dnd_);
   }

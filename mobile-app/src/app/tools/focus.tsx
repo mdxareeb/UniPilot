@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, BackHandler, Pressable, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   BellOff,
   ChevronLeft,
@@ -105,6 +105,16 @@ function FocusWorkspace({ desk }: { desk: DeskController }) {
     deviceId: device?.id ?? null,
     onSaved: refreshDesk,
   });
+  const params = useLocalSearchParams<{ resume?: string }>();
+  const resumeApplied = useRef(false);
+  const activeSession = session.session;
+  const recoverActive = session.recoverActive;
+  useEffect(() => {
+    if (resumeApplied.current || params.resume !== "1") return;
+    if (activeSession !== null) return;
+    resumeApplied.current = true;
+    void recoverActive();
+  }, [params.resume, activeSession, recoverActive]);
   const dnd = usePriorityDnd(
     device?.dndEnabled === true &&
       (session.timer.status === "running" || session.timer.status === "paused"),

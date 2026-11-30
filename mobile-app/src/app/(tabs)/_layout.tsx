@@ -8,6 +8,7 @@ import {
 } from "lucide-react-native";
 
 import { useTheme } from "@/theme/ThemeProvider";
+import { useDeskAutoFocus } from "@/features/deskCompanion/useDeskAutoFocus";
 
 /**
  * The 5-tab workspace: Home · Ask AI · Tasks · Calendar · More.
@@ -16,6 +17,7 @@ import { useTheme } from "@/theme/ThemeProvider";
  */
 export default function TabsLayout() {
   const theme = useTheme();
+  useDeskAutoFocus();
 
   return (
     <Tabs
