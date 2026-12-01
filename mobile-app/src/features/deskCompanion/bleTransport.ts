@@ -33,6 +33,7 @@ import {
   utf8Encode,
 } from "./protocol";
 import {
+  isTerminalProvisionStatus,
   parseBoardInfo,
   parseBoardState,
   parseProvisionStatus,
@@ -439,7 +440,8 @@ export async function connectToDesk(deviceId: string): Promise<DeskConnection> {
         const text = safeText(characteristic);
         if (text === null) return;
         const status = parseProvisionStatus(text);
-        if (status !== null) settle?.(status);
+        if (status === null || !isTerminalProvisionStatus(status)) return;
+        settle?.(status);
       },
     );
     subscriptions.push(subscription);

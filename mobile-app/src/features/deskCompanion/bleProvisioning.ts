@@ -34,6 +34,15 @@ export type ProvisionStatus = {
   code: string | null;
 };
 
+/**
+ * `receiving` is progress, not an outcome. The board emits it when the transfer
+ * starts and after every chunk, so the provisioning flow must keep waiting for
+ * the final `saved` or `error` status instead of settling on the first frame.
+ */
+export function isTerminalProvisionStatus(status: ProvisionStatus): boolean {
+  return status.state === "saved" || status.state === "error";
+}
+
 export type ProvisioningErrors = {
   name?: string;
   wifiSsid?: string;

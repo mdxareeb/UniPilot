@@ -2,6 +2,7 @@ import {
   advertisedNameForUid,
   buildProvisionDocument,
   isLocalHostname,
+  isTerminalProvisionStatus,
   parseBoardInfo,
   parseBoardState,
   parseDeskApiBaseUrl,
@@ -74,6 +75,33 @@ describe("board replies", () => {
       code: "bad_sha",
     });
     expect(parseProvisionStatus('{"state":"exploded"}')).toBeNull();
+  });
+
+  it("only settles provisioning on saved or error", () => {
+    expect(
+      isTerminalProvisionStatus({
+        state: "receiving",
+        received: 0,
+        total: 420,
+        code: null,
+      }),
+    ).toBe(false);
+    expect(
+      isTerminalProvisionStatus({
+        state: "saved",
+        received: null,
+        total: null,
+        code: null,
+      }),
+    ).toBe(true);
+    expect(
+      isTerminalProvisionStatus({
+        state: "error",
+        received: null,
+        total: null,
+        code: "bad_sha",
+      }),
+    ).toBe(true);
   });
 
   it("parses a live state and rejects impossible numbers", () => {
