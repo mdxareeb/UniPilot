@@ -85,3 +85,5 @@ export const WHATSAPP_ARCHIVE_NOT_FOUND_ERROR =
   "That import is no longer available.";
 export const WHATSAPP_ARCHIVE_UPLOAD_ERROR =
   "The export didn't finish uploading. Please try again.";
+export const WHATSAPP_PERSON_NOT_FOUND_ERROR =
+  "That person is no longer available. Refresh to see the latest list.";
