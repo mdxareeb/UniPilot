@@ -43,14 +43,17 @@ begin
   batch := jsonb_build_array(
     jsonb_build_object('group_jid', jid_on, 'whatsapp_msg_id', 'A1',
       'fingerprint', repeat('a', 64), 'sender_name', 'Prof',
+      'sender_key', repeat('1', 64),
       'sent_at', '2026-11-18T10:00:00Z', 'raw_text', 'Assignment 3 due Friday',
       'media_type', 'none', 'status', 'queued'),
     jsonb_build_object('group_jid', jid_on, 'whatsapp_msg_id', 'A2',
       'fingerprint', repeat('b', 64), 'sender_name', 'Sam',
+      'sender_key', repeat('2', 64),
       'sent_at', '2026-11-18T10:01:00Z', 'raw_text', 'lol',
       'media_type', 'none', 'status', 'ignored_noise'),
     jsonb_build_object('group_jid', jid_on, 'whatsapp_msg_id', 'A3',
       'fingerprint', repeat('c', 64), 'sender_name', 'Prof',
+      'sender_key', repeat('1', 64),
       'sent_at', '2026-11-18T10:02:00Z', 'raw_text', 'Notes attached',
       'media_type', 'pdf', 'file_sha256', repeat('d', 64), 'status', 'queued'),
     jsonb_build_object('group_jid', jid_off, 'whatsapp_msg_id', 'B1',
@@ -149,7 +152,60 @@ begin
   end if;
   raise notice 'ok   enqueue is idempotent while a job is live and owner-scoped';
 
-  -- 8. clients cannot execute either function --------------------------------------
+  -- 8. sender keys + history repair ------------------------------------------------
+  if (select person_key from public.raw_messages
+       where user_id = u1 and whatsapp_msg_id = 'A1') <> 'prof' then
+    raise exception 'CHECK FAILED: person_key was not derived on insert';
+  end if;
+
+  -- Simulate the first history sync: both Prof rows stored as unknown, no key.
+  update public.raw_messages
+     set sender_name = 'Unknown member', sender_key = null
+   where user_id = u1 and whatsapp_msg_id in ('A1', 'A3');
+
+  -- A later sync resolves the same messages.
+  perform public.ingest_raw_messages(u1, jsonb_build_array(
+    jsonb_build_object('group_jid', jid_on, 'whatsapp_msg_id', 'A1',
+      'fingerprint', repeat('a', 64), 'sender_name', 'Prof Sharma',
+      'sender_key', repeat('1', 64),
+      'sent_at', '2026-11-18T10:00:00Z', 'raw_text', 'Assignment 3 due Friday',
+      'media_type', 'none', 'status', 'queued'),
+    jsonb_build_object('group_jid', jid_on, 'whatsapp_msg_id', 'A3',
+      'fingerprint', repeat('c', 64), 'sender_name', 'Prof Sharma',
+      'sender_key', repeat('1', 64),
+      'sent_at', '2026-11-18T10:02:00Z', 'raw_text', 'Notes attached',
+      'media_type', 'pdf', 'file_sha256', repeat('d', 64), 'status', 'queued')
+  ));
+
+  if (select count(*) from public.raw_messages
+       where user_id = u1 and whatsapp_msg_id in ('A1', 'A3')
+         and sender_name = 'Prof Sharma' and sender_key = repeat('1', 64)
+         and person_key = 'prof sharma') <> 2 then
+    raise exception 'CHECK FAILED: unknown history rows were not repaired';
+  end if;
+
+  -- A later rename follows the same sender_key across all their rows.
+  perform public.ingest_raw_messages(u1, jsonb_build_array(
+    jsonb_build_object('group_jid', jid_on, 'whatsapp_msg_id', 'A1',
+      'fingerprint', repeat('a', 64), 'sender_name', 'Professor Sharma',
+      'sender_key', repeat('1', 64),
+      'sent_at', '2026-11-18T10:00:00Z', 'raw_text', 'Assignment 3 due Friday',
+      'media_type', 'none', 'status', 'queued')
+  ));
+
+  if (select count(*) from public.raw_messages
+       where user_id = u1 and sender_key = repeat('1', 64)
+         and sender_name = 'Professor Sharma' and person_key = 'professor sharma') <> 2 then
+    raise exception 'CHECK FAILED: rename did not follow the sender_key';
+  end if;
+  -- Two jobs exist by now: A1's insert and the explicit media enqueue in step 7.
+  -- The repairs must not add a third.
+  if (select count(*) from public.jobs where user_id = u1 and kind = 'whatsapp.extract') <> 2 then
+    raise exception 'CHECK FAILED: repair enqueued an extraction job';
+  end if;
+  raise notice 'ok   sender_key repair: unknown history names and renames update in place';
+
+  -- 9. clients cannot execute either function --------------------------------------
   perform set_config('request.jwt.claims',
     json_build_object('sub', u1, 'role', 'authenticated')::text, true);
   set local role authenticated;
