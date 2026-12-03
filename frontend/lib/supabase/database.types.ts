@@ -349,6 +349,8 @@ export type Database = {
           page_count: number | null
           size_bytes: number | null
           source: string
+          source_import_message_id: string | null
+          source_import_run_id: string | null
           source_message_id: string | null
           status: string
           storage_path: string | null
@@ -368,6 +370,8 @@ export type Database = {
           page_count?: number | null
           size_bytes?: number | null
           source?: string
+          source_import_message_id?: string | null
+          source_import_run_id?: string | null
           source_message_id?: string | null
           status?: string
           storage_path?: string | null
@@ -387,6 +391,8 @@ export type Database = {
           page_count?: number | null
           size_bytes?: number | null
           source?: string
+          source_import_message_id?: string | null
+          source_import_run_id?: string | null
           source_message_id?: string | null
           status?: string
           storage_path?: string | null
@@ -396,6 +402,20 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "documents_source_import_message_id_fkey"
+            columns: ["source_import_message_id"]
+            isOneToOne: false
+            referencedRelation: "integration_messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documents_source_import_run_id_fkey"
+            columns: ["source_import_run_id"]
+            isOneToOne: false
+            referencedRelation: "integration_runs"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "documents_source_message_id_fkey"
             columns: ["source_message_id"]
@@ -862,35 +882,66 @@ export type Database = {
       integration_messages: {
         Row: {
           body: string
+          content_key: string | null
           created_at: string
           id: string
+          media_document_id: string | null
+          media_error: string | null
+          media_name: string | null
+          media_type: string
+          person_key: string
           position: number
+          retention: string
           run_id: string
           sender: string
+          sender_key: string | null
           sent_at: string
           user_id: string
         }
         Insert: {
           body: string
+          content_key?: string | null
           created_at?: string
           id?: string
+          media_document_id?: string | null
+          media_error?: string | null
+          media_name?: string | null
+          media_type?: string
+          person_key?: string
           position: number
+          retention?: string
           run_id: string
           sender: string
+          sender_key?: string | null
           sent_at: string
           user_id: string
         }
         Update: {
           body?: string
+          content_key?: string | null
           created_at?: string
           id?: string
+          media_document_id?: string | null
+          media_error?: string | null
+          media_name?: string | null
+          media_type?: string
+          person_key?: string
           position?: number
+          retention?: string
           run_id?: string
           sender?: string
+          sender_key?: string | null
           sent_at?: string
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "integration_messages_media_document_id_fkey"
+            columns: ["media_document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "integration_messages_run_id_fkey"
             columns: ["run_id"]
@@ -902,6 +953,7 @@ export type Database = {
       }
       integration_runs: {
         Row: {
+          archive_label: string | null
           candidate_count: number
           chat_name: string | null
           completed_at: string | null
@@ -909,6 +961,7 @@ export type Database = {
           created_at: string
           error: string | null
           id: string
+          media_count: number
           message_count: number
           mode: string
           review_mode: string
@@ -919,6 +972,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          archive_label?: string | null
           candidate_count?: number
           chat_name?: string | null
           completed_at?: string | null
@@ -926,6 +980,7 @@ export type Database = {
           created_at?: string
           error?: string | null
           id?: string
+          media_count?: number
           message_count?: number
           mode: string
           review_mode?: string
@@ -936,6 +991,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          archive_label?: string | null
           candidate_count?: number
           chat_name?: string | null
           completed_at?: string | null
@@ -943,6 +999,7 @@ export type Database = {
           created_at?: string
           error?: string | null
           id?: string
+          media_count?: number
           message_count?: number
           mode?: string
           review_mode?: string
@@ -1278,7 +1335,9 @@ export type Database = {
           group_jid: string
           id: string
           media_type: string
+          person_key: string
           raw_text: string
+          sender_key: string | null
           sender_name: string
           sent_at: string
           status: string
@@ -1294,7 +1353,9 @@ export type Database = {
           group_jid: string
           id?: string
           media_type?: string
+          person_key?: string
           raw_text?: string
+          sender_key?: string | null
           sender_name?: string
           sent_at: string
           status?: string
@@ -1310,7 +1371,9 @@ export type Database = {
           group_jid?: string
           id?: string
           media_type?: string
+          person_key?: string
           raw_text?: string
+          sender_key?: string | null
           sender_name?: string
           sent_at?: string
           status?: string
@@ -1583,6 +1646,57 @@ export type Database = {
           updated_at?: string
           user_id?: string
           value_enc?: string
+        }
+        Relationships: []
+      }
+      whatsapp_person_summaries: {
+        Row: {
+          created_at: string
+          display_name: string
+          error: string | null
+          generated_at: string | null
+          last_message_at: string | null
+          material_count: number
+          message_count: number
+          model: string | null
+          person_key: string
+          status: string
+          summary: string | null
+          topics: string[]
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          display_name: string
+          error?: string | null
+          generated_at?: string | null
+          last_message_at?: string | null
+          material_count?: number
+          message_count?: number
+          model?: string | null
+          person_key: string
+          status?: string
+          summary?: string | null
+          topics?: string[]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          display_name?: string
+          error?: string | null
+          generated_at?: string | null
+          last_message_at?: string | null
+          material_count?: number
+          message_count?: number
+          model?: string | null
+          person_key?: string
+          status?: string
+          summary?: string | null
+          topics?: string[]
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -1876,6 +1990,19 @@ export type Database = {
           snippet: string
         }[]
       }
+      search_whatsapp_people: {
+        Args: { p_limit?: number; p_query?: string }
+        Returns: {
+          display_name: string
+          groups: string[]
+          import_count: number
+          last_message_at: string
+          live_count: number
+          material_count: number
+          message_count: number
+          person_key: string
+        }[]
+      }
       set_whatsapp_auth_keys: {
         Args: { p_entries: Json; p_key: string; p_user_id: string }
         Returns: undefined
@@ -1928,6 +2055,49 @@ export type Database = {
           p_user_id: string
         }
         Returns: undefined
+      }
+      whatsapp_person_key: { Args: { p_name: string }; Returns: string }
+      whatsapp_person_profile: {
+        Args: { p_person_key: string }
+        Returns: {
+          display_name: string
+          first_message_at: string
+          groups: string[]
+          import_count: number
+          last_message_at: string
+          live_count: number
+          material_count: number
+          message_count: number
+          person_key: string
+        }[]
+      }
+      whatsapp_person_summary_input: {
+        Args: { p_limit?: number; p_person_key: string; p_user_id: string }
+        Returns: {
+          body: string
+          group_name: string
+          media_name: string
+          sender_name: string
+          sent_at: string
+          source: string
+        }[]
+      }
+      whatsapp_person_timeline: {
+        Args: {
+          p_before?: string
+          p_before_id?: string
+          p_limit?: number
+          p_person_key: string
+        }
+        Returns: {
+          body: string
+          group_name: string
+          media: Json
+          message_id: string
+          sender_name: string
+          sent_at: string
+          source: string
+        }[]
       }
     }
     Enums: {
