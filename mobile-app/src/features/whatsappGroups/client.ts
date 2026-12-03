@@ -15,13 +15,19 @@ const apiBaseUrl = (process.env.EXPO_PUBLIC_API_BASE_URL ?? "").trim();
 
 export const isApiConfigured = apiBaseUrl !== "" && supabase !== null;
 
+/** Shared by the people/import clients: the configured web server origin. */
+export const whatsappApiBaseUrl = apiBaseUrl;
+
+/** The current Supabase access token, or null when signed out/unconfigured. */
+export async function getWhatsAppAccessToken(): Promise<string | null> {
+  if (supabase === null) return null;
+  const { data } = await supabase.auth.getSession();
+  return data.session?.access_token ?? null;
+}
+
 export const whatsappApi: WhatsAppApi = createWhatsAppApi({
   baseUrl: apiBaseUrl,
-  getToken: async () => {
-    if (supabase === null) return null;
-    const { data } = await supabase.auth.getSession();
-    return data.session?.access_token ?? null;
-  },
+  getToken: getWhatsAppAccessToken,
 });
 
 export const writeGroupActive: GroupWriter = async (id, active) => {

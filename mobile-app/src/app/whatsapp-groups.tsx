@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useRouter } from "expo-router";
-import { ChevronLeft } from "lucide-react-native";
+import { ChevronLeft, ChevronRight, Users } from "lucide-react-native";
 
 import { AppText } from "@/components/AppText";
 import { Card } from "@/components/ui/Card";
@@ -168,8 +168,59 @@ export default function WhatsAppGroupsScreen() {
             </Surface>
           </MotionEnter>
 
-          {view.showCode && snapshot.pairing !== null ? (
+          {snapshot.state !== "not_enabled" ? (
             <MotionEnter index={2}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Open people"
+                onPress={() => router.push("/whatsapp-people")}
+              >
+                <Surface
+                  fill="solid"
+                  elevation="raised"
+                  radius="card"
+                  padding={theme.spacing.lg}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: theme.spacing.md,
+                  }}
+                >
+                  <View
+                    style={{
+                      width: 42,
+                      height: 42,
+                      borderRadius: 21,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      backgroundColor: theme.colors.muted,
+                      borderWidth: 1,
+                      borderColor: theme.colors.border,
+                    }}
+                  >
+                    <Users size={20} color={theme.colors.foreground} />
+                  </View>
+                  <View style={{ flex: 1, gap: theme.spacing.xxs }}>
+                    <AppText variant="headlineMd">People</AppText>
+                    <AppText
+                      variant="bodyMd"
+                      color={theme.colors.mutedForeground}
+                    >
+                      Search a classmate and see everything they posted, with
+                      dates and materials.
+                    </AppText>
+                  </View>
+                  <ChevronRight
+                    size={18}
+                    color={theme.colors.mutedForeground}
+                  />
+                </Surface>
+              </Pressable>
+            </MotionEnter>
+          ) : null}
+
+          {view.showCode && snapshot.pairing !== null ? (
+            <MotionEnter index={3}>
               <PairingCodeCard pairing={snapshot.pairing} />
             </MotionEnter>
           ) : null}

@@ -143,6 +143,8 @@ function ThemedShell() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="specimen" />
           <Stack.Screen name="whatsapp-groups" />
+          <Stack.Screen name="whatsapp-people" />
+          <Stack.Screen name="whatsapp-person/[key]" />
           <Stack.Screen name="google-calendar" />
           <Stack.Screen name="desk-companion" />
           <Stack.Screen name="materials" />
