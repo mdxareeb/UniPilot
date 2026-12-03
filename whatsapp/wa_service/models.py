@@ -7,13 +7,26 @@ import re
 
 
 class Message:
-    __slots__ = ("date_str", "time_str", "sender", "text")
+    __slots__ = (
+        "date_str", "time_str", "sender", "text",
+        "attachment_name", "media_type",
+    )
 
-    def __init__(self, date_str: str, time_str: str, sender: str, text: str):
+    def __init__(
+        self,
+        date_str: str,
+        time_str: str,
+        sender: str,
+        text: str,
+        attachment_name: str | None = None,
+        media_type: str = "none",
+    ):
         self.date_str = date_str
         self.time_str = time_str
         self.sender = sender
         self.text = text
+        self.attachment_name = attachment_name
+        self.media_type = media_type
 
     def __repr__(self):
         return f"<Message {self.date_str} {self.time_str} {self.sender}: {self.text[:40]!r}>"

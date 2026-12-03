@@ -1,4 +1,6 @@
 """Minimal PostgREST/Storage client over requests, service-role only."""
+from urllib.parse import quote
+
 import requests
 
 
@@ -70,8 +72,41 @@ class SupabaseRest:
         return response.json() if response.content else None
 
     def download_object(self, bucket: str, path: str) -> bytes:
-        response = self._request("GET", f"/storage/v1/object/{bucket}/{path}")
+        encoded = quote(path, safe="/")
+        response = self._request("GET", f"/storage/v1/object/{bucket}/{encoded}")
         return response.content
 
+    def upload_object(
+        self,
+        bucket: str,
+        path: str,
+        data: bytes,
+        content_type: str = "application/octet-stream",
+    ) -> None:
+        encoded = quote(path, safe="/")
+        headers = self._headers()
+        headers["Content-Type"] = content_type
+        headers["x-upsert"] = "false"
+        try:
+            response = requests.post(
+                f"{self.url}/storage/v1/object/{bucket}/{encoded}",
+                data=data,
+                headers=headers,
+                timeout=self.timeout,
+            )
+        except requests.RequestException as error:
+            raise ServiceError("Storage upload failed (transport)", retryable=True) from error
+        if response.status_code >= 400:
+            retryable = response.status_code >= 500 or response.status_code in (408, 429)
+            raise ServiceError(
+                f"Storage upload failed with status {response.status_code}",
+                retryable=retryable,
+            )
+
     def remove_object(self, bucket: str, path: str):
-        self._request("DELETE", f"/storage/v1/object/{bucket}/{path}", prefer="return=minimal")
+        encoded = quote(path, safe="/")
+        self._request(
+            "DELETE",
+            f"/storage/v1/object/{bucket}/{encoded}",
+            prefer="return=minimal",
+        )

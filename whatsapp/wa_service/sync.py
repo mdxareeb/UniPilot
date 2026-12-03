@@ -15,15 +15,27 @@ leave an orphan event behind; a later insert with the same fingerprint reuses
 it through `source_ref`. The settle filters on `status = pending`, so a
 terminal rejection is never overwritten and never enqueues a `whatsapp.push`.
 """
+import hashlib
+import re
 from datetime import datetime, timedelta
+from pathlib import Path
+from uuid import uuid4
 
 import dateparser
 
 from . import extractor, fingerprint
+from .archive import ArchiveAttachment, ArchiveChat, ArchiveError, read_archive
 from .config import Settings
 from .reader import filter_ignored, infer_date_order, parse_chat_text
 from .supabase_client import ServiceError
 from .timezones import to_utc_rfc3339
+
+# Archive imports are not the 30-day event-scan flow: a full chat may be much
+# larger than the 5,000-message scan cap, so it gets its own higher bound.
+ARCHIVE_MESSAGE_CAP = 50_000
+ARCHIVE_BATCH_SIZE = 500
+ARCHIVE_BUCKET = "whatsapp-exports"
+DOCUMENTS_BUCKET = "documents"
 
 
 def download_export(settings: Settings, client, run: dict) -> str:
@@ -72,6 +84,274 @@ def run_live(settings: Settings, client, run: dict, messages) -> dict:
     except ServiceError as error:
         mark_run_failed(client, run["id"], error.message, error.retryable)
         raise
+
+
+def _person_key(name: str) -> str:
+    """The SQL whatsapp_person_key contract in Python."""
+    return " ".join((name or "").split()).lower()[:100]
+
+
+def _content_key(sender: str, sent_at: str, body: str, attachment: str | None) -> str:
+    parts = [
+        _person_key(sender),
+        sent_at,
+        (body or "").strip(),
+        (attachment or "").strip(),
+    ]
+    return hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()
+
+
+def _decode_export(data: bytes) -> str:
+    for encoding in ("utf-8", "utf-16"):
+        try:
+            return data.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    return data.decode("latin-1")
+
+
+def _archive_label(run: dict, archive: ArchiveChat | None) -> str:
+    label = (run.get("archive_label") or "").strip()
+    if not label and archive is not None and archive.chat_name:
+        label = archive.chat_name
+    prefix = "whatsapp chat with "
+    if label.lower().startswith(prefix):
+        label = label[len(prefix):]
+    return label[:200].strip() or "Imported chat"
+
+
+def _safe_file_name(name: str) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9._-]+", "-", Path(name).name).strip(".-")
+    return (cleaned or "file")[:120]
+
+
+def _find_attachment(
+    archive: ArchiveChat | None,
+    name: str | None,
+) -> ArchiveAttachment | None:
+    if archive is None or not name:
+        return None
+    return archive.attachments.get(name) or archive.attachments.get(Path(name).name)
+
+
+def _store_attachment(
+    client,
+    run: dict,
+    message_id: str,
+    attachment: ArchiveAttachment,
+) -> tuple[str, bool]:
+    """Return (document id, was newly stored)."""
+    digest = hashlib.sha256(attachment.data).hexdigest()
+    existing = client.select_one("documents", {
+        "user_id": f"eq.{run['user_id']}",
+        "file_sha256": f"eq.{digest}",
+        "select": "id",
+    })
+    if existing:
+        return existing["id"], False
+
+    document_id = str(uuid4())
+    storage_path = (
+        f"{run['user_id']}/{document_id}/{_safe_file_name(attachment.name)}"
+    )
+    client.upload_object(
+        DOCUMENTS_BUCKET,
+        storage_path,
+        attachment.data,
+        attachment.mime_type,
+    )
+    try:
+        client.insert("documents", [{
+            "id": document_id,
+            "user_id": run["user_id"],
+            "name": attachment.name[:255],
+            "storage_path": storage_path,
+            "mime_type": attachment.mime_type,
+            "size_bytes": len(attachment.data),
+            "status": "uploaded",
+            "source": "whatsapp_import",
+            "source_import_message_id": message_id,
+            "source_import_run_id": run["id"],
+            "file_sha256": digest,
+        }], prefer="return=minimal")
+    except ServiceError:
+        # A concurrent writer may have won the (user_id, file_sha256) race.
+        existing = client.select_one("documents", {
+            "user_id": f"eq.{run['user_id']}",
+            "file_sha256": f"eq.{digest}",
+            "select": "id",
+        })
+        if existing:
+            client.remove_object(DOCUMENTS_BUCKET, storage_path)
+            return existing["id"], False
+        client.remove_object(DOCUMENTS_BUCKET, storage_path)
+        raise
+    return document_id, True
+
+
+def run_archive(settings: Settings, client, run: dict) -> dict:
+    """Parse a .zip or .txt export into archive messages + materials.
+
+    Archive runs do not extract events or enqueue candidates. The zip/text is
+    the input; the parsed messages and attachments are the archive.
+    """
+    try:
+        data = client.download_object(ARCHIVE_BUCKET, run["storage_path"])
+        if not data:
+            raise ServiceError("The export object is empty.", retryable=False)
+
+        archive: ArchiveChat | None = None
+        is_zip = data[:4] == b"PK\x03\x04" or str(
+            run.get("storage_path", "")
+        ).lower().endswith(".zip")
+        if is_zip:
+            archive = read_archive(data)
+            messages = parse_chat_text(
+                archive.chat_text,
+                known_names=set(archive.attachments),
+            )
+        else:
+            messages = parse_chat_text(_decode_export(data))
+
+        return _persist_archive(settings, client, run, messages, archive)
+    except ArchiveError as error:
+        mark_run_failed(client, run["id"], error.message, retryable=False)
+        raise ServiceError(error.message, retryable=False) from error
+    except ServiceError as error:
+        mark_run_failed(client, run["id"], error.message, error.retryable)
+        raise
+
+
+def _persist_archive(
+    settings: Settings,
+    client,
+    run: dict,
+    messages,
+    archive: ArchiveChat | None,
+) -> dict:
+    capped = len(messages) > ARCHIVE_MESSAGE_CAP
+    messages = messages[:ARCHIVE_MESSAGE_CAP]
+
+    tz = _profile_timezone(client, run["user_id"], settings.default_timezone)
+    now = datetime.now()
+    connection = client.select_one("integration_connections", {
+        "user_id": f"eq.{run['user_id']}",
+        "provider": "eq.whatsapp",
+        "select": "date_order",
+    }) or {}
+    date_order = connection.get("date_order")
+    if date_order not in ("DMY", "MDY"):
+        date_order = "DMY"
+    envelope_order = infer_date_order(messages) or date_order
+
+    # Make a retry safe: the same run may have partially written last time.
+    client.delete("integration_messages", {"run_id": f"eq.{run['id']}"})
+
+    rows = []
+    for index, message in enumerate(messages):
+        sent_at = _message_time(message, now, envelope_order)
+        sent_iso = to_utc_rfc3339(sent_at, tz)
+        rows.append({
+            "run_id": run["id"],
+            "user_id": run["user_id"],
+            "position": index,
+            "sender": message.sender,
+            "sent_at": sent_iso,
+            "body": message.text,
+            "retention": "archive",
+            "person_key": _person_key(message.sender),
+            "content_key": _content_key(
+                message.sender, sent_iso, message.text, message.attachment_name
+            ),
+            "media_type": message.media_type,
+            "media_name": message.attachment_name,
+            "media_error": None,
+        })
+
+    id_by_position: dict[int, str] = {}
+    for start in range(0, len(rows), ARCHIVE_BATCH_SIZE):
+        batch = rows[start:start + ARCHIVE_BATCH_SIZE]
+        inserted = client.insert(
+            "integration_messages",
+            batch,
+            prefer="return=representation",
+        )
+        for row in inserted or []:
+            if "id" in row and "position" in row:
+                id_by_position[row["position"]] = row["id"]
+
+    # A minimal/empty insert response is possible; fill the gaps in bounded
+    # reads. Attachments are usually far fewer than the message cap.
+    if len(id_by_position) < len(rows):
+        for start in range(0, len(rows), 1_000):
+            fetched = client.select("integration_messages", {
+                "run_id": f"eq.{run['id']}",
+                "position": f"gte.{start}",
+                "order": "position.asc",
+                "limit": 1_000,
+                "select": "id,position",
+            })
+            for row in fetched or []:
+                id_by_position[row["position"]] = row["id"]
+
+    media_count = 0
+    for index, message in enumerate(messages):
+        if not message.attachment_name:
+            continue
+        message_id = id_by_position.get(index)
+        if not message_id:
+            continue
+
+        attachment = _find_attachment(archive, message.attachment_name)
+        if attachment is None:
+            client.patch(
+                "integration_messages",
+                {"id": f"eq.{message_id}"},
+                {"media_error": "The attached file wasn't in the export."},
+            )
+            continue
+
+        try:
+            document_id, _stored = _store_attachment(
+                client, run, message_id, attachment
+            )
+        except ServiceError:
+            client.patch(
+                "integration_messages",
+                {"id": f"eq.{message_id}"},
+                {"media_error": "The attached file couldn't be saved."},
+            )
+            continue
+
+        client.patch(
+            "integration_messages",
+            {"id": f"eq.{message_id}"},
+            {
+                "media_document_id": document_id,
+                "media_name": attachment.name[:255],
+                "media_type": attachment.media_type,
+                "media_error": None,
+            },
+        )
+        media_count += 1
+
+    client.patch("integration_runs", {"id": f"eq.{run['id']}"}, {
+        "status": "succeeded",
+        "message_count": len(messages),
+        "media_count": media_count,
+        "archive_label": _archive_label(run, archive),
+        "error": (
+            "Input capped at the archive message limit; later messages were not imported."
+            if capped else None
+        ),
+        "completed_at": datetime.now().isoformat(),
+    })
+    return {
+        "messages": len(messages),
+        "media": media_count,
+        "capped": capped,
+        "skipped": archive.skipped if archive is not None else 0,
+    }
 
 
 _SELECT_BATCH = 100

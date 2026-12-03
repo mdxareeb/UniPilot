@@ -3,6 +3,14 @@
 Supports both 12-hour and 24-hour export formats, e.g.:
     [06/02/2026, 21:14:33] Alice: message text
     2/6/26, 9:14 PM - Alice: message text
+
+Archive imports also need the attachment placeholders WhatsApp writes into
+the text export:
+    ‎<attached: 00000042-Report.pdf>
+    00000042-Report.pdf (file attached)
+A bare filename is treated as an attachment only when the caller supplies the
+zip's known entry names, so ordinary text that happens to end in ".pdf" is not
+misclassified.
 """
 import re
 from pathlib import Path
@@ -10,48 +18,114 @@ from pathlib import Path
 from .models import Message
 
 # [dd/mm/yyyy, hh:mm(:ss)] or m/d/yy, h:mm AM/PM
-# Fifth authorized delta: the sender runs up to the first colon; colon-less
-# system lines carry no sender and their full remainder becomes the text.
+# The sender runs up to the first colon; colon-less system lines carry no
+# sender and their full remainder becomes the text.
 LINE_RE = re.compile(
     r"^\[?(?P<date>\d{1,2}[/.]\d{1,2}[/.]\d{2,4})[, ]+"
     r"(?P<time>\d{1,2}:\d{2}(?::\d{2})?\s*(?:[AaPp][Mm])?)\]?\s*[-–]?\s*"
     r"(?:(?P<sender>[^:]+):\s?(?P<text>.*)|(?P<system_text>.*))$"
 )
 
+_ZERO_WIDTH_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\ufeff]")
+_ATTACHED_RE = re.compile(r"<attached:\s*(?P<name>.+?)\s*>", re.IGNORECASE)
+_FILE_ATTACHED_RE = re.compile(
+    r"^(?P<name>.+?\.(?:pdf|docx|pptx|jpe?g|png))\s*\(file attached\)$",
+    re.IGNORECASE,
+)
+_BARE_FILE_RE = re.compile(
+    r"^(?P<name>.+?\.(?:pdf|docx|pptx|jpe?g|png))$",
+    re.IGNORECASE,
+)
 
-def parse_chat_text(text: str) -> list[Message]:
+MEDIA_BY_EXTENSION = {
+    ".pdf": "pdf",
+    ".docx": "docx",
+    ".pptx": "pptx",
+    ".jpg": "image",
+    ".jpeg": "image",
+    ".png": "image",
+}
+
+
+def _clean(line: str) -> str:
+    return _ZERO_WIDTH_RE.sub("", line).strip()
+
+
+def media_type_of(name: str) -> str:
+    return MEDIA_BY_EXTENSION.get(Path(name).suffix.lower(), "none")
+
+
+def _split_attachment(
+    text: str,
+    known_names: set[str] | None,
+) -> tuple[str, str | None, str]:
+    """Return (display text, attachment name, media type)."""
+    attached = _ATTACHED_RE.search(text)
+    if attached:
+        name = attached.group("name").strip()
+        cleaned = _ATTACHED_RE.sub("", text).strip()
+        return cleaned, name, media_type_of(name)
+
+    file_attached = _FILE_ATTACHED_RE.match(text)
+    if file_attached:
+        name = file_attached.group("name").strip()
+        return "", name, media_type_of(name)
+
+    bare = _BARE_FILE_RE.match(text)
+    if bare:
+        name = bare.group("name").strip()
+        if known_names is not None and Path(name).name in known_names:
+            return "", name, media_type_of(name)
+
+    return text, None, "none"
+
+
+def parse_chat_text(
+    text: str,
+    known_names: set[str] | None = None,
+) -> list[Message]:
     """Parse exported chat text into a list of Message objects."""
     messages = []
     current = None
     for raw in text.splitlines():
-        line = raw.strip("\u200f\u200e")
-        m = LINE_RE.match(line.strip())
+        line = _clean(raw)
+        m = LINE_RE.match(line)
         if m:
             sender = m.group("sender")
             if sender is None:
-                sender, text = "", m.group("system_text")
+                sender, body = "", m.group("system_text")
             else:
-                text = m.group("text")
+                body = m.group("text")
+            body, attachment, media_type = _split_attachment(
+                body.strip(), known_names
+            )
             current = Message(
-                m.group("date"), m.group("time"),
-                sender.strip(), text.strip()
+                m.group("date"),
+                m.group("time"),
+                sender.strip(),
+                body,
+                attachment_name=attachment,
+                media_type=media_type,
             )
             messages.append(current)
-        elif current and line.strip():
+        elif current and line:
             # multi-line message: append to previous
-            current.text += "\n" + line.strip()
+            current.text = (current.text + "\n" + line).strip()
     return messages
 
 
-def parse_chat_file(path: Path | str) -> list[Message]:
+def parse_chat_file(
+    path: Path | str,
+    known_names: set[str] | None = None,
+) -> list[Message]:
     """Parse one exported chat file into a list of Message objects."""
     path = Path(path)
-    # WhatsApp exports are usually UTF-8; fall back to latin-1
+    # WhatsApp exports are usually UTF-8; fall back to UTF-16.
     try:
         text = path.read_text(encoding="utf-8")
     except UnicodeDecodeError:
         text = path.read_text(encoding="utf-16")
-    return parse_chat_text(text)
+    return parse_chat_text(text, known_names=known_names)
 
 
 def infer_date_order(messages: list[Message]) -> str | None:

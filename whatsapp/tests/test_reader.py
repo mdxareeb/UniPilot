@@ -116,3 +116,37 @@ def test_infer_date_order_ignores_year_first_envelopes():
         Message("9/14/26", "20:15:22", "B", "y"),
     ]
     assert infer_date_order(messages) == "MDY"
+
+
+def test_attachment_placeholder_sets_media_and_clears_placeholder():
+    messages = parse_chat_text(
+        "[06/02/2026, 21:14:33] Priya: \u200e<attached: 00000042-notes.pdf>\n"
+    )
+    assert messages[0].attachment_name == "00000042-notes.pdf"
+    assert messages[0].media_type == "pdf"
+    assert messages[0].text == ""
+
+
+def test_attachment_caption_is_kept():
+    messages = parse_chat_text(
+        "[06/02/2026, 21:14:33] Priya: <attached: notes.pdf> Read chapter 3\n"
+    )
+    assert messages[0].attachment_name == "notes.pdf"
+    assert messages[0].text == "Read chapter 3"
+
+
+def test_file_attached_suffix_is_an_attachment():
+    messages = parse_chat_text(
+        "[06/02/2026, 21:14:33] Priya: 00000043-photo.jpg (file attached)\n"
+    )
+    assert messages[0].attachment_name == "00000043-photo.jpg"
+    assert messages[0].media_type == "image"
+    assert messages[0].text == ""
+
+
+def test_bare_filename_is_an_attachment_only_when_known():
+    text = "[06/02/2026, 21:14:33] Priya: notes.pdf\n"
+    assert parse_chat_text(text)[0].attachment_name is None
+    known = parse_chat_text(text, known_names={"notes.pdf"})
+    assert known[0].attachment_name == "notes.pdf"
+    assert known[0].media_type == "pdf"

@@ -42,10 +42,13 @@ function liveSyncTimeoutMs() {
   return Math.max(10 * 60_000, seconds * 1000);
 }
 
-function timeoutFor(action, mode) {
+export function timeoutFor(action, mode) {
   if (action === "connect") return (envInt("LIVE_QR_TIMEOUT", 180) + 60) * 1000;
   if (action === "push") return 120_000;
   if (action === "disconnect") return 60_000;
+  if (mode === "archive") {
+    return envInt("WHATSAPP_ARCHIVE_TIMEOUT", 600) * 1000;
+  }
   if (mode === "live") return liveSyncTimeoutMs();
   return envInt("WHATSAPP_SYNC_TIMEOUT", 300) * 1000;
 }

@@ -32,7 +32,9 @@ def main(argv=None) -> int:
                 raise ServiceError("run not found", retryable=False)
             client.patch("integration_runs", {"id": f"eq.{run['id']}"},
                          {"status": "running", "started_at": _now_iso()})
-            if run["mode"] == "export":
+            if run["mode"] == "archive":
+                result = sync.run_archive(settings, client, run)
+            elif run["mode"] == "export":
                 result = sync.run_export(settings, client, run)
             else:
                 from . import live

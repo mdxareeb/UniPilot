@@ -1,3 +1,6 @@
+import hashlib
+import io
+import zipfile
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
@@ -57,6 +60,11 @@ class FakeClient:
         self.message_rows = []
         self.insert_responses = {}
         self.select_responses = {}
+        self.downloads = {}
+        self.uploads = []
+        self.removals = []
+        self.deleted = []
+        self.documents = []
 
     def select_one(self, table, params):
         self.select_one_calls.append((table, params))
@@ -66,6 +74,12 @@ class FakeClient:
             if params.get("provider") == "eq.whatsapp":
                 return self.whatsapp_settings
             return None if self.google_status is None else {"status": self.google_status}
+        if table == "documents":
+            digest = (params.get("file_sha256") or "").removeprefix("eq.")
+            user_id = (params.get("user_id") or "").removeprefix("eq.")
+            for doc in self.documents:
+                if doc.get("file_sha256") == digest and doc.get("user_id") == user_id:
+                    return {"id": doc["id"]}
         return None
 
     def select(self, table, params):
@@ -83,6 +97,11 @@ class FakeClient:
     def patch(self, table, params, body, prefer="return=minimal"):
         self.patches.append((table, params, body))
         self.patch_calls.append((table, params, body, prefer))
+        if table == "integration_messages":
+            wanted = (params.get("id") or "").removeprefix("eq.")
+            for row in self.message_rows:
+                if row.get("id") == wanted:
+                    row.update(body)
         response = self.patch_responses.get(table)
         if response is not None:
             return response(params, body) if callable(response) else list(response)
@@ -95,11 +114,40 @@ class FakeClient:
         self.inserted.append((table, rows, prefer))
         self.insert_calls.append((table, prefer, params))
         if table == "integration_messages":
-            self.message_rows.extend(rows)
+            for index, row in enumerate(rows):
+                stored = dict(row)
+                stored.setdefault("id", f"m-{row.get('position', index)}")
+                self.message_rows.append(stored)
+            run_id = rows[0].get("run_id") if rows else None
+            return [
+                {"id": row["id"], "position": row["position"]}
+                for row in self.message_rows
+                if row.get("run_id") == run_id
+            ]
+        if table == "documents":
+            self.documents.extend(rows)
+            return [{"id": row.get("id")} for row in rows]
         response = self.insert_responses.get(table)
         if response is not None:
             return response(rows) if callable(response) else list(response)
         return [{"id": f"{table}-{i}"} for i, _ in enumerate(rows)]
+
+    def delete(self, table, params):
+        self.deleted.append((table, params))
+        if table == "integration_messages":
+            run_id = (params.get("run_id") or "").removeprefix("eq.")
+            self.message_rows = [
+                row for row in self.message_rows if row.get("run_id") != run_id
+            ]
+
+    def download_object(self, bucket, path):
+        return self.downloads[(bucket, path)]
+
+    def upload_object(self, bucket, path, data, content_type="application/octet-stream"):
+        self.uploads.append((bucket, path, data, content_type))
+
+    def remove_object(self, bucket, path):
+        self.removals.append((bucket, path))
 
 
 def run_row():
@@ -900,3 +948,185 @@ def test_connection_date_order_governs_message_text_dates(monkeypatch, order, ex
         rows for table, rows, _ in client.inserted if table == "integration_candidates"
     )
     assert candidates[0]["start_at"] == expected
+
+
+PDF = b"%PDF-1.7\nnotes\n%%EOF\n"
+JPEG = b"\xff\xd8\xff\xe0JFIF-photo"
+
+
+def archive_run(path: str = "user-1/archive-1/import.zip") -> dict:
+    return {
+        "id": "archive-1",
+        "user_id": "user-1",
+        "mode": "archive",
+        "storage_path": path,
+        "chat_name": None,
+        "archive_label": "3rd SEM ISE",
+    }
+
+
+def make_zip(entries: dict[str, bytes]) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as handle:
+        for name, data in entries.items():
+            handle.writestr(name, data)
+    return buffer.getvalue()
+
+
+def archive_zip() -> bytes:
+    chat = (
+        "[06/09/2026, 20:15:22] Priya: <attached: notes.pdf>\n"
+        "[06/09/2026, 20:16:05] Rahul: hello\n"
+        "[06/09/2026, 20:17:00] Priya: photo.jpg (file attached)\n"
+    ).encode("utf-8")
+    return make_zip({
+        "_chat.txt": chat,
+        "notes.pdf": PDF,
+        "photo.jpg": JPEG,
+        "video.mp4": b"not a material",
+    })
+
+
+def test_run_archive_persists_messages_and_materials(monkeypatch):
+    client = FakeClient()
+    run = archive_run()
+    client.downloads[("whatsapp-exports", run["storage_path"])] = archive_zip()
+
+    def explode(*_args, **_kwargs):
+        raise AssertionError("archive imports must not extract events")
+
+    monkeypatch.setattr(sync.extractor, "extract_events", explode)
+
+    result = sync.run_archive(SETTINGS, client, run)
+
+    assert result["messages"] == 3
+    assert result["media"] == 2
+    assert result["capped"] is False
+    rows = [row for row in client.message_rows if row["run_id"] == run["id"]]
+    assert [row["position"] for row in rows] == [0, 1, 2]
+    assert all(row["retention"] == "archive" for row in rows)
+    assert rows[0]["person_key"] == "priya"
+    assert rows[0]["media_type"] == "pdf"
+    assert rows[1]["person_key"] == "rahul"
+    assert len(rows[0]["media_document_id"]) > 0
+    assert rows[0]["media_error"] is None
+
+    assert len(client.uploads) == 2
+    assert {doc["source"] for doc in client.documents} == {"whatsapp_import"}
+    assert {doc["source_import_run_id"] for doc in client.documents} == {run["id"]}
+    assert all(len(doc["file_sha256"]) == 64 for doc in client.documents)
+    assert all(
+        doc["storage_path"].startswith(f"{run['user_id']}/{doc['id']}/")
+        for doc in client.documents
+    )
+
+    assert not any(
+        table == "integration_candidates" for table, _rows, _prefer in client.inserted
+    )
+    run_patch = next(p for p in client.patches if p[0] == "integration_runs")
+    assert run_patch[2]["status"] == "succeeded"
+    assert run_patch[2]["message_count"] == 3
+    assert run_patch[2]["media_count"] == 2
+    assert run_patch[2]["archive_label"] == "3rd SEM ISE"
+
+
+def test_run_archive_txt_has_no_materials():
+    client = FakeClient()
+    run = archive_run("user-1/archive-1/import.txt")
+    client.downloads[("whatsapp-exports", run["storage_path"])] = (
+        b"[06/09/2026, 20:15:22] Priya: hello\n"
+    )
+
+    result = sync.run_archive(SETTINGS, client, run)
+
+    assert result["messages"] == 1
+    assert result["media"] == 0
+    assert client.uploads == []
+    row = next(row for row in client.message_rows if row["run_id"] == run["id"])
+    assert row["retention"] == "archive"
+    assert row["media_type"] == "none"
+
+
+def test_run_archive_records_a_missing_attachment():
+    client = FakeClient()
+    run = archive_run()
+    client.downloads[("whatsapp-exports", run["storage_path"])] = make_zip({
+        "_chat.txt": (
+            "[06/09/2026, 20:15:22] Priya: <attached: missing.pdf>\n"
+        ).encode("utf-8"),
+    })
+
+    result = sync.run_archive(SETTINGS, client, run)
+
+    assert result["media"] == 0
+    row = next(row for row in client.message_rows if row["run_id"] == run["id"])
+    assert row["media_error"] == "The attached file wasn't in the export."
+
+
+def test_run_archive_reuses_an_existing_document():
+    client = FakeClient()
+    run = archive_run()
+    client.documents.append({
+        "id": "doc-existing",
+        "user_id": run["user_id"],
+        "file_sha256": hashlib.sha256(PDF).hexdigest(),
+    })
+    client.downloads[("whatsapp-exports", run["storage_path"])] = make_zip({
+        "_chat.txt": (
+            "[06/09/2026, 20:15:22] Priya: <attached: notes.pdf>\n"
+        ).encode("utf-8"),
+        "notes.pdf": PDF,
+    })
+
+    result = sync.run_archive(SETTINGS, client, run)
+
+    assert result["media"] == 1
+    assert client.uploads == []
+    row = next(row for row in client.message_rows if row["run_id"] == run["id"])
+    assert row["media_document_id"] == "doc-existing"
+
+
+def test_run_archive_replaces_a_partial_retry():
+    client = FakeClient()
+    run = archive_run("user-1/archive-1/import.txt")
+    client.message_rows.append({
+        "id": "old-row",
+        "run_id": run["id"],
+        "position": 0,
+        "retention": "archive",
+    })
+    client.downloads[("whatsapp-exports", run["storage_path"])] = (
+        b"[06/09/2026, 20:15:22] Priya: hello\n"
+    )
+
+    sync.run_archive(SETTINGS, client, run)
+
+    assert ("integration_messages", {"run_id": f"eq.{run['id']}"}) in client.deleted
+    assert all(row["id"] != "old-row" for row in client.message_rows)
+
+
+def test_run_archive_fails_a_bad_zip_and_marks_the_run():
+    client = FakeClient()
+    run = archive_run()
+    client.downloads[("whatsapp-exports", run["storage_path"])] = b"not a zip"
+
+    with pytest.raises(ServiceError, match="valid WhatsApp export zip"):
+        sync.run_archive(SETTINGS, client, run)
+
+    run_patch = next(p for p in client.patches if p[0] == "integration_runs")
+    assert run_patch[2]["status"] == "failed"
+
+
+def test_run_archive_caps_messages(monkeypatch):
+    monkeypatch.setattr(sync, "ARCHIVE_MESSAGE_CAP", 1)
+    client = FakeClient()
+    run = archive_run()
+    client.downloads[("whatsapp-exports", run["storage_path"])] = archive_zip()
+
+    result = sync.run_archive(SETTINGS, client, run)
+
+    assert result["capped"] is True
+    assert result["messages"] == 1
+    assert len([row for row in client.message_rows if row["run_id"] == run["id"]]) == 1
+    run_patch = next(p for p in client.patches if p[0] == "integration_runs")
+    assert "capped" in (run_patch[2]["error"] or "").lower()
