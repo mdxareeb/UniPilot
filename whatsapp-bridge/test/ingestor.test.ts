@@ -36,7 +36,13 @@ function setup(opts: { activeGroups?: string[]; download?: () => Promise<Uint8Ar
       return () => `00000000-0000-0000-0000-${String(++n).padStart(12, "0")}`;
     })(),
   });
-  const ingestor = new MessageIngestor({ store, logger: silent, media, activeTtlMs: 0 });
+  const ingestor = new MessageIngestor({
+    store,
+    logger: silent,
+    media,
+    activeTtlMs: 0,
+    directoryReadyTimeoutMs: 0,
+  });
   return { store, ingestor, downloads };
 }
 
@@ -99,6 +105,111 @@ describe("MessageIngestor: which messages are stored", () => {
   });
 });
 
+describe("MessageIngestor: sender identity", () => {
+  const PARTICIPANT = "123@s.whatsapp.net";
+  const directory = () =>
+    new Map([[GROUP, new Map([[PARTICIPANT, "Alice Smith"]])]]);
+
+  it("resolves a history sender from the directory and stores only a hashed key", async () => {
+    const { store, ingestor } = setup();
+    ingestor.setSenderDirectory(USER, directory());
+
+    const summary = await ingestor.handle(
+      USER,
+      [
+        textMessage("Quiz on Monday", {
+          id: "H1",
+          pushName: null,
+          participant: PARTICIPANT,
+        }),
+      ],
+      "history",
+    );
+
+    assert.equal(summary.ingested, 1);
+    const row = store.rawMessages[0]!;
+    assert.equal(row.senderName, "Alice Smith");
+    assert.match(row.senderKey ?? "", /^[0-9a-f]{64}$/);
+    assert.equal(JSON.stringify(store.rawMessages).includes(PARTICIPANT), false);
+  });
+
+  it("history waits briefly for the on-open directory", async () => {
+    const store = new MemoryStore();
+    store.groups.set(`${USER}|${GROUP}`, { jid: GROUP, name: "g", active: true });
+    const ingestor = new MessageIngestor({
+      store,
+      logger: silent,
+      activeTtlMs: 0,
+      directoryReadyTimeoutMs: 1_000,
+    });
+
+    const pending = ingestor.handle(
+      USER,
+      [
+        textMessage("Quiz on Monday", {
+          id: "H1",
+          pushName: null,
+          participant: PARTICIPANT,
+        }),
+      ],
+      "history",
+    );
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    ingestor.setSenderDirectory(USER, directory());
+    await pending;
+
+    assert.equal(store.rawMessages[0]!.senderName, "Alice Smith");
+  });
+
+  it("keys the same participant consistently and different participants apart", async () => {
+    const { store, ingestor } = setup();
+    ingestor.setSenderDirectory(USER, directory());
+
+    await ingestor.handle(
+      USER,
+      [
+        textMessage("one", { id: "1", pushName: null, participant: PARTICIPANT }),
+        textMessage("two", { id: "2", pushName: null, participant: PARTICIPANT }),
+        textMessage("three", {
+          id: "3",
+          pushName: null,
+          participant: "456@s.whatsapp.net",
+        }),
+      ],
+      "live",
+    );
+
+    const keys = store.rawMessages.map((m) => m.senderKey);
+    assert.equal(keys[0], keys[1]);
+    assert.notEqual(keys[0], keys[2]);
+  });
+
+  it("falls back to Unknown member after the directory timeout", async () => {
+    const store = new MemoryStore();
+    store.groups.set(`${USER}|${GROUP}`, { jid: GROUP, name: "g", active: true });
+    const ingestor = new MessageIngestor({
+      store,
+      logger: silent,
+      activeTtlMs: 0,
+      directoryReadyTimeoutMs: 10,
+    });
+
+    await ingestor.handle(
+      USER,
+      [
+        textMessage("Quiz on Monday", {
+          id: "H1",
+          pushName: null,
+          participant: PARTICIPANT,
+        }),
+      ],
+      "history",
+    );
+
+    assert.equal(store.rawMessages[0]!.senderName, "Unknown member");
+  });
+});
+
 describe("MessageIngestor: idempotency", () => {
   it("a replayed or redelivered message creates nothing new", async () => {
     const { store, ingestor } = setup();
@@ -145,7 +256,13 @@ describe("MessageIngestor: robustness", () => {
   it("splits large histories into bounded database calls", async () => {
     const store = new MemoryStore();
     store.groups.set(`${USER}|${GROUP}`, { jid: GROUP, name: "g", active: true });
-    const ingestor = new MessageIngestor({ store, logger: silent, activeTtlMs: 0, batchSize: 50 });
+    const ingestor = new MessageIngestor({
+      store,
+      logger: silent,
+      activeTtlMs: 0,
+      batchSize: 50,
+      directoryReadyTimeoutMs: 0,
+    });
     const messages = Array.from({ length: 120 }, (_, i) =>
       textMessage(`Reminder number ${i} about the course`, { id: `M${i}`, ts: 1_795_000_000 + i * 60 }),
     );
@@ -162,6 +279,7 @@ describe("MessageIngestor: robustness", () => {
       logger: silent,
       activeTtlMs: 5_000,
       now: () => now,
+      directoryReadyTimeoutMs: 0,
     });
     const m = (id: string) => textMessage("Assignment due Friday", { id, ts: 1_795_000_000 + Number(id) * 60 });
 

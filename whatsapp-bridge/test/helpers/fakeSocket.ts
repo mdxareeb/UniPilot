@@ -1,12 +1,15 @@
 import { EventEmitter } from "node:events";
-import type { RawSocketLike } from "../../src/socket/readOnly.ts";
+import type { GroupParticipantInfo, RawSocketLike } from "../../src/socket/readOnly.ts";
 
 /** A FAKE Baileys socket: records calls and lets a test emit events. */
 export class FakeSocket implements RawSocketLike {
   readonly emitter = new EventEmitter();
   readonly calls: string[] = [];
   user = { id: "15550001111:1@s.whatsapp.net", name: "Test" };
-  groups: Record<string, { id: string; subject?: string }> = {};
+  groups: Record<
+    string,
+    { id: string; subject?: string; participants?: GroupParticipantInfo[] }
+  > = {};
 
   readonly ev = {
     on: (event: string, listener: (...args: any[]) => void) => {

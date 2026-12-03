@@ -54,9 +54,24 @@ export interface RawSocketLike {
   requestPairingCode(phoneNumber: string): Promise<string>;
 }
 
+export interface GroupParticipantInfo {
+  /** Phone JID (`...@s.whatsapp.net`) when WhatsApp exposes it. */
+  id?: string;
+  /** LID (`...@lid`) for accounts WhatsApp addresses by LID. */
+  lid?: string;
+  /** The contact's saved name, when the account has one. */
+  name?: string;
+  /** The sender's own push name, when the saved name is absent. */
+  notify?: string;
+  /** WhatsApp's verified business name, when present. */
+  verifiedName?: string;
+}
+
 export interface GroupInfo {
   id: string;
   subject?: string;
+  /** In-memory only; this directory is never persisted. */
+  participants?: GroupParticipantInfo[];
 }
 
 export type ReadOnlySocket = Pick<RawSocketLike, Allowed>;

@@ -47,9 +47,11 @@ async function main(): Promise<void> {
       openSocket: (state) => createBaileysSocket(state, baileysLogger),
       resolveVersion: resolveWaWebVersion,
       hooks: {
-        // Record the account's groups (all OFF) as soon as the link opens.
+        // Record the account's groups (all OFF) and prime the in-memory
+        // sender directory used to name history messages.
         onOpen: async (userId, sock) => {
-          await discoverGroups(userId, sock, store, logger);
+          const discovery = await discoverGroups(userId, sock, store, logger);
+          ingestor.setSenderDirectory(userId, discovery.directory);
         },
         // Recent history delivered at link time and live messages share one
         // path: only groups the owner switched on are ever stored.

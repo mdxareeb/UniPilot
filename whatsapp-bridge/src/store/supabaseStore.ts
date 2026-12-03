@@ -238,6 +238,7 @@ export class SupabaseSessionStore implements SessionStore {
         whatsapp_msg_id: r.whatsappMsgId,
         fingerprint: r.fingerprint,
         sender_name: r.senderName,
+        sender_key: r.senderKey,
         sent_at: r.sentAt,
         raw_text: r.rawText,
         media_type: r.mediaType,

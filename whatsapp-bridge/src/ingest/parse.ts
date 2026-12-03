@@ -17,11 +17,19 @@ export interface ParsedMedia {
   reportedSha256: string | null;
 }
 
+/** groupJid -> (participant JID or LID) -> display name, held in memory only. */
+export type SenderNames = ReadonlyMap<string, string>;
+
 export interface ParsedMessage {
   whatsappMsgId: string;
   groupJid: string;
   /** Display name only; a phone number or LID is never stored as a name. */
   senderName: string;
+  /**
+   * The participant's JID/LID, used only to compute the one-way sender_key.
+   * It is never persisted or logged by the bridge.
+   */
+  participantJid: string | null;
   sentAt: Date;
   text: string;
   media: ParsedMedia | null;
@@ -93,10 +101,15 @@ function documentKind(
  * a capturable group message (a DM, a reaction, a protocol/system message, a
  * video, a sticker, or one with no timestamp).
  *
- * Only a display name is kept for the sender (`pushName`): phone numbers and
- * LIDs identify people outside the group and are never persisted.
+ * Only a display name is kept for the sender: phone numbers and LIDs identify
+ * people outside the group and are never persisted. When `pushName` is empty
+ * (common in history batches), the optional in-memory participant directory
+ * resolves the name from the group metadata.
  */
-export function parseGroupMessage(msg: WAMessage): ParsedMessage | null {
+export function parseGroupMessage(
+  msg: WAMessage,
+  senderNames?: SenderNames,
+): ParsedMessage | null {
   const groupJid = msg.key?.remoteJid;
   const id = msg.key?.id;
   if (!isGroupJid(groupJid) || !id) return null;
@@ -147,10 +160,21 @@ export function parseGroupMessage(msg: WAMessage): ParsedMessage | null {
   text = text.trim().slice(0, MAX_TEXT_LENGTH);
   if (!text && !media) return null;
 
+  const participantJid =
+    (msg.key as { participant?: string | null } | undefined)?.participant ??
+    (msg as { participant?: string | null }).participant ??
+    null;
+  const directoryName = participantJid
+    ? (senderNames?.get(participantJid) ?? "").trim().slice(0, 100)
+    : "";
+  const senderName =
+    (msg.pushName ?? "").trim().slice(0, 100) || directoryName || "Unknown member";
+
   return {
     whatsappMsgId: id,
     groupJid,
-    senderName: (msg.pushName ?? "").trim().slice(0, 100) || "Unknown member",
+    senderName,
+    participantJid,
     sentAt: new Date(seconds * 1000),
     text,
     media,

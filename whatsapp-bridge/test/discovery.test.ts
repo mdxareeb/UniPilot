@@ -31,7 +31,8 @@ describe("group discovery", () => {
       "2@g.us": { id: "2@g.us", subject: "Family" },
     });
 
-    assert.equal(await discoverGroups(USER, sock, store, silent), 2);
+    const discovery = await discoverGroups(USER, sock, store, silent);
+    assert.equal(discovery.count, 2);
     assert.deepEqual(
       [...store.groups.values()].map((g) => [g.name, g.active]),
       [
@@ -61,7 +62,8 @@ describe("group discovery", () => {
       "1@g.us": { id: "1@g.us", subject: "Real group" },
       "x@s.whatsapp.net": { id: "x@s.whatsapp.net", subject: "A person" },
     });
-    assert.equal(await discoverGroups(USER, sock, store, silent), 1);
+    const discovery = await discoverGroups(USER, sock, store, silent);
+    assert.equal(discovery.count, 1);
     assert.equal(store.groups.size, 1);
   });
 
@@ -72,7 +74,9 @@ describe("group discovery", () => {
       throw new Error("rate-overlimit");
     };
     const sock = makeReadOnlySocket(fake);
-    assert.equal(await discoverGroups(USER, sock, store, silent), 0);
+    const discovery = await discoverGroups(USER, sock, store, silent);
+    assert.equal(discovery.count, 0);
+    assert.equal(discovery.directory.size, 0);
     assert.equal(store.groups.size, 0);
   });
 
@@ -81,5 +85,34 @@ describe("group discovery", () => {
     const sock = socketWith({ "1@g.us": { id: "1@g.us" } });
     await discoverGroups(USER, sock, store, silent);
     assert.equal(store.groups.get(`${USER}|1@g.us`)!.name, "");
+  });
+
+  it("builds an in-memory participant directory without persisting a JID", async () => {
+    const store = new MemoryStore();
+    const sock = socketWith({
+      "1@g.us": {
+        id: "1@g.us",
+        subject: "CS301",
+        participants: [
+          { id: "111@s.whatsapp.net", lid: "222@lid", name: "Alice Smith" },
+          { id: "333@s.whatsapp.net", notify: "Bob" },
+          { id: "444@s.whatsapp.net", verifiedName: "Prof Rao" },
+          { id: "555@s.whatsapp.net" },
+        ],
+      },
+    });
+
+    const discovery = await discoverGroups(USER, sock, store, silent);
+    const names = discovery.directory.get("1@g.us")!;
+    assert.equal(names.get("111@s.whatsapp.net"), "Alice Smith");
+    assert.equal(names.get("222@lid"), "Alice Smith");
+    assert.equal(names.get("333@s.whatsapp.net"), "Bob");
+    assert.equal(names.get("444@s.whatsapp.net"), "Prof Rao");
+    assert.equal(names.has("555@s.whatsapp.net"), false);
+
+    // The persisted group row still carries only the group name.
+    assert.equal(store.groups.get(`${USER}|1@g.us`)!.name, "CS301");
+    assert.equal(JSON.stringify(store.groups).includes("@s.whatsapp.net"), false);
+    assert.equal(JSON.stringify(store.groups).includes("@lid"), false);
   });
 });

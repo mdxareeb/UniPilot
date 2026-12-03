@@ -1,5 +1,7 @@
+import { createHash } from "node:crypto";
 import type { WAMessage } from "@whiskeysockets/baileys";
 import type { Logger } from "pino";
+import type { SenderDirectory } from "../groups/discovery.ts";
 import { safeError } from "../log.ts";
 import type { MediaCapture } from "../media/capture.ts";
 import type { IngestRow, SessionStore } from "../store/types.ts";
@@ -39,6 +41,11 @@ interface IngestorDeps {
   now?: () => number;
   /** Rows per database call. */
   batchSize?: number;
+  /**
+   * How long a history batch waits for the on-open participant directory.
+   * A timeout falls back to `pushName`, then "Unknown member".
+   */
+  directoryReadyTimeoutMs?: number;
 }
 
 /**
@@ -55,9 +62,75 @@ export class MessageIngestor {
   private readonly active = new Map<string, { at: number; jids: Set<string> }>();
   /** Per-user serial queue: batches for one user never interleave. */
   private readonly queues = new Map<string, Promise<unknown>>();
+  /** Per-user, per-group participant names; in-memory only. */
+  private readonly directories = new Map<string, SenderDirectory>();
+  /** History can arrive before `onOpen` finishes discovery. */
+  private readonly directoryWaiters = new Map<
+    string,
+    { promise: Promise<void>; resolve: () => void }
+  >();
 
   constructor(deps: IngestorDeps) {
     this.deps = deps;
+  }
+
+  /**
+   * Prime the in-memory sender directory from the group metadata fetched when
+   * the link opens. Nothing here is persisted; the database only ever sees the
+   * resolved display name and a one-way sender_key.
+   */
+  setSenderDirectory(userId: string, directory: SenderDirectory): void {
+    this.directories.set(userId, directory);
+    const waiter = this.directoryWaiters.get(userId);
+    if (waiter) {
+      this.directoryWaiters.delete(userId);
+      waiter.resolve();
+    }
+  }
+
+  /**
+   * History batches may beat the open hook. Wait briefly for discovery, then
+   * proceed with whatever names `pushName` gives. Live batches never wait.
+   */
+  private async waitForDirectory(userId: string): Promise<void> {
+    if (this.directories.has(userId)) return;
+
+    let waiter = this.directoryWaiters.get(userId);
+    if (!waiter) {
+      let resolve!: () => void;
+      const promise = new Promise<void>((r) => {
+        resolve = r;
+      });
+      waiter = { promise, resolve };
+      this.directoryWaiters.set(userId, waiter);
+    }
+
+    const timeoutMs = this.deps.directoryReadyTimeoutMs ?? 15_000;
+    if (timeoutMs <= 0) return;
+
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      await Promise.race([
+        waiter.promise,
+        new Promise<void>((resolve) => {
+          timer = setTimeout(resolve, timeoutMs);
+          timer.unref?.();
+        }),
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+      if (this.directoryWaiters.get(userId) === waiter) {
+        this.directoryWaiters.delete(userId);
+      }
+    }
+  }
+
+  /** One-way identity hash; the raw participant JID/LID never leaves memory. */
+  private senderKey(userId: string, participantJid: string | null): string | null {
+    if (!participantJid) return null;
+    return createHash("sha256")
+      .update(`${userId}|${participantJid}`)
+      .digest("hex");
   }
 
   handle(userId: string, messages: WAMessage[], source: "history" | "live"): Promise<IngestSummary> {
@@ -94,11 +167,16 @@ export class MessageIngestor {
     if (messages.length === 0) return summary;
 
     const active = await this.activeGroups(userId);
+    if (source === "history") await this.waitForDirectory(userId);
+
+    const directory = this.directories.get(userId);
     const rows: IngestRow[] = [];
     const bySlot = new Map<string, { parsed: ParsedMessage; raw: WAMessage }>();
 
     for (const raw of messages) {
-      const parsed = parseGroupMessage(raw);
+      const groupJid = raw.key?.remoteJid;
+      const senderNames = groupJid ? directory?.get(groupJid) : undefined;
+      const parsed = parseGroupMessage(raw, senderNames);
       if (!parsed) {
         summary.skippedUnparsed += 1;
         continue;
@@ -128,6 +206,7 @@ export class MessageIngestor {
           isFileHash: reported !== null,
         }),
         senderName: parsed.senderName,
+        senderKey: this.senderKey(userId, parsed.participantJid),
         sentAt: parsed.sentAt.toISOString(),
         rawText: parsed.text,
         mediaType: parsed.media?.type ?? "none",

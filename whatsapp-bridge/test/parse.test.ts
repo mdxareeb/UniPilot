@@ -100,8 +100,40 @@ describe("parseGroupMessage", () => {
   });
 
   it("never stores a phone number or LID as a sender name", () => {
-    const parsed = parseGroupMessage(textMessage("Quiz on Monday", { pushName: null }))!;
+    const parsed = parseGroupMessage(
+      textMessage("Quiz on Monday", {
+        pushName: null,
+        participant: "123@s.whatsapp.net",
+      }),
+    )!;
     assert.equal(parsed.senderName, "Unknown member");
+    assert.equal(parsed.participantJid, "123@s.whatsapp.net");
+  });
+
+  it("resolves a history sender from the in-memory participant directory", () => {
+    const parsed = parseGroupMessage(
+      textMessage("Quiz on Monday", {
+        pushName: null,
+        participant: "123@s.whatsapp.net",
+      }),
+      new Map([["123@s.whatsapp.net", "Alice Smith"]]),
+    )!;
+    assert.equal(parsed.senderName, "Alice Smith");
+    assert.equal(parsed.participantJid, "123@s.whatsapp.net");
+  });
+
+  it("resolves a LID participant and prefers pushName when it is present", () => {
+    const lid = parseGroupMessage(
+      textMessage("Lab notes", { pushName: null, participant: "999@lid" }),
+      new Map([["999@lid", "Bob Jones"]]),
+    )!;
+    assert.equal(lid.senderName, "Bob Jones");
+
+    const push = parseGroupMessage(
+      textMessage("Lab notes", { pushName: "Bob", participant: "999@lid" }),
+      new Map([["999@lid", "Bob Jones"]]),
+    )!;
+    assert.equal(push.senderName, "Bob");
   });
 
   it("rejects DMs, broadcasts and newsletters", () => {

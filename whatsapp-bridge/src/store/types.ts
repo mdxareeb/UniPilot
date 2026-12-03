@@ -132,6 +132,11 @@ export interface IngestRow {
   whatsappMsgId: string;
   fingerprint: string;
   senderName: string;
+  /**
+   * sha256(user_id | participant JID) hex, or null when the participant is
+   * unknown. The raw JID/LID never leaves the bridge.
+   */
+  senderKey: string | null;
   /** ISO-8601. */
   sentAt: string;
   rawText: string;

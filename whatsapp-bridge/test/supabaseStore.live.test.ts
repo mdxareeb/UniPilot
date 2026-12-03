@@ -138,6 +138,7 @@ describe("SupabaseSessionStore (live, local stack)", { skip: skipReason }, () =>
         whatsappMsgId: id,
         fingerprint: randomUUID().replace(/-/g, "").padEnd(64, "0"),
         senderName: "Prof",
+        senderKey: null,
         sentAt: new Date().toISOString(),
         rawText: text,
         mediaType: media,

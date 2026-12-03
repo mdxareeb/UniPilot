@@ -17,6 +17,7 @@ export function textMessage(
     id?: string;
     jid?: string;
     pushName?: string | null;
+    participant?: string | null;
     ts?: number | null | { toNumber(): number };
     extended?: boolean;
   } = {},
@@ -26,7 +27,12 @@ export function textMessage(
       ? { extendedTextMessage: { text } }
       : { conversation: text };
   return {
-    key: { remoteJid: overrides.jid ?? GROUP, id: overrides.id ?? "MSG-1", fromMe: false },
+    key: {
+      remoteJid: overrides.jid ?? GROUP,
+      id: overrides.id ?? "MSG-1",
+      fromMe: false,
+      ...(overrides.participant ? { participant: overrides.participant } : {}),
+    },
     pushName: overrides.pushName === undefined ? "Prof Rao" : (overrides.pushName ?? undefined),
     messageTimestamp: (overrides.ts === undefined ? T0 : overrides.ts) as never,
     message,
