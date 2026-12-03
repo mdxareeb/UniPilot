@@ -10,6 +10,7 @@ import {
   type ReadOnlySocket,
 } from "../socket/readOnly.ts";
 import type { LinkMethod, SessionStatus, SessionStore } from "../store/types.ts";
+import type { ResolvedWaVersion } from "../socket/waVersion.ts";
 
 /** Hooks the ingestion layers (groups, messages) attach to a running session. */
 export interface RunnerHooks {
@@ -26,6 +27,8 @@ export interface RunnerDeps {
   /** Builds the raw socket (the real one in production, a fake in tests). */
   openSocket(state: AuthenticationState): RawSocketLike;
   logger: Logger;
+  /** Resolves the live WA Web version before every socket creation. */
+  resolveVersion?: (logger: Logger) => Promise<ResolvedWaVersion>;
   hooks?: RunnerHooks;
   now?: () => Date;
   sleep?: (ms: number) => Promise<void>;
@@ -46,6 +49,8 @@ export const SESSION_MESSAGES = {
   codeExpired: "The pairing code expired before it was used. Request a new one.",
   noNumber: "No phone number was provided. Enter your number to get a pairing code.",
   pairingFailed: "WhatsApp did not accept that number. Check it and try again.",
+  pairingBlocked:
+    "WhatsApp is rejecting the new-device pairing. Log out the old UniPilot device in WhatsApp → Linked devices, wait a few minutes, then try again.",
   replaced: "This WhatsApp link was opened somewhere else. Link it again to continue.",
   rejected: "WhatsApp refused the connection. Link the device again.",
   lost: "Lost the connection to WhatsApp. Link it again to continue.",
@@ -149,6 +154,18 @@ export class SessionRunner {
 
   private async connect(): Promise<void> {
     const generation = ++this.generation;
+    if (this.deps.resolveVersion) {
+      const resolved = await this.deps.resolveVersion(this.log);
+      if (this.stopping || generation !== this.generation) return;
+      this.log.info(
+        {
+          version: resolved.version === null ? null : resolved.version.join("."),
+          isLatest: resolved.isLatest,
+          source: resolved.source,
+        },
+        "WhatsApp Web version resolved",
+      );
+    }
     const { state, saveCreds, flushCreds } = await useDbAuthState(
       this.userId,
       this.deps.store,
@@ -275,6 +292,14 @@ export class SessionRunner {
   private async onClose(code: number | undefined): Promise<void> {
     if (this.stopping) return;
     this.log.info({ code }, "connection closed");
+
+    // 405 is WhatsApp rejecting the pairing handshake itself. Retrying the same
+    // fresh pairing only repeats the rejection, so end the attempt with a
+    // clear, user-actionable error instead of leaving the app on "Contacting".
+    if (code === 405 && this.linkMethod === "pairing_code" && !this.registered) {
+      await this.giveUp(SESSION_MESSAGES.pairingBlocked);
+      return;
+    }
 
     if (code === DisconnectReason.loggedOut) {
       // The phone unlinked this device: the stored session is worthless.

@@ -5,6 +5,7 @@ import makeWASocket, {
 } from "@whiskeysockets/baileys";
 import type { Logger } from "pino";
 import type { RawSocketLike } from "./readOnly.ts";
+import { cachedWaWebVersion } from "./waVersion.ts";
 
 /**
  * Builds the raw Baileys socket. This is the ONLY module that touches
@@ -22,16 +23,22 @@ export function createBaileysSocket(
   state: AuthenticationState,
   logger: Logger,
 ): RawSocketLike {
+  const version = cachedWaWebVersion();
   const sock = makeWASocket({
     auth: {
       creds: state.creds,
       keys: makeCacheableSignalKeyStore(state.keys, logger),
     },
     logger,
+    /* The live WA Web version is resolved by the runner just before this
+       call. Passing it is what keeps the handshake off WhatsApp's stale
+       version block; the cached tuple is only ever a version WhatsApp itself
+       confirmed. With no confirmed version yet, let Baileys use its bundled
+       default. */
+    ...(version === null ? {} : { version }),
     /* A standard, current web-client identity. WhatsApp rejects pairing for
        unknown browser tuples, so this must stay one of Baileys' Browsers
-       presets and must not be a custom app name. No `version` is passed: the
-       pinned Baileys package's bundled WA Web version is the supported one. */
+       presets and must not be a custom app name. */
     browser: Browsers.ubuntu("Chrome"),
     markOnlineOnConnect: false,
     syncFullHistory: false,

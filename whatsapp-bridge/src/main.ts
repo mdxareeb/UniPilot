@@ -6,6 +6,7 @@ import { makeDownloader } from "./media/download.ts";
 import { createLogger, safeError } from "./log.ts";
 import { SessionManager } from "./session/manager.ts";
 import { createBaileysSocket } from "./socket/factory.ts";
+import { resolveWaWebVersion } from "./socket/waVersion.ts";
 import { SupabaseSessionStore } from "./store/supabaseStore.ts";
 import pino from "pino";
 
@@ -44,6 +45,7 @@ async function main(): Promise<void> {
     runner: {
       logger,
       openSocket: (state) => createBaileysSocket(state, baileysLogger),
+      resolveVersion: resolveWaWebVersion,
       hooks: {
         // Record the account's groups (all OFF) as soon as the link opens.
         onOpen: async (userId, sock) => {
