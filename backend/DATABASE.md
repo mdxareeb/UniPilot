@@ -452,8 +452,8 @@ messages (live preferred), and returns materials from `documents` by
 | Archive runs | `integration_runs.mode='archive'`; `archive_label` (≤ 200) and `media_count`; input check requires `storage_path` and no `chat_name`. Archive imports skip event extraction and candidates |
 | Archive messages | `integration_messages.retention='archive'`, `person_key`, `content_key` (sha256 for timeline dedupe), `media_type`/`media_name`/`media_document_id`/`media_error`. Kept until the import is deleted; the standard 30-day purge filters `retention='standard'` |
 | Materials | `documents.source='whatsapp_import'`, `source_import_message_id` / `source_import_run_id` (SET NULL on import delete; the file stays in Documents), `file_sha256` keeps the existing per-user dedupe. The 25 MiB per-file cap and the existing PDF/DOCX/PPTX/PNG/JPEG allow-list apply |
-| Read model | `search_whatsapp_people(text, int)`, `whatsapp_person_profile(text)`, `whatsapp_person_timeline(text, timestamptz, uuid, int)` — `security invoker`, owner-scoped by RLS + `auth.uid()`, granted to `authenticated`/`service_role`. Unknown-member rows are excluded from search; the timeline cursor is `(sent_at, message_id)` |
-| Summary cache | `whatsapp_person_summaries` PK `(user_id, person_key)`: summary, topics, counts, last message, model, status `pending`/`ready`/`unavailable`/`failed`, sanitized error, generated_at. Owner SELECT only; the worker writes. `whatsapp_person_summary_input(uuid, text, int)` is `security definer`, service-role only, capped at 500 messages |
+| Read model | `search_whatsapp_people(text, int)`, `whatsapp_person_profile(text)`, `whatsapp_person_timeline(text, timestamptz, uuid, int)` — `security invoker`, owner-scoped by RLS + `auth.uid()`, granted to `authenticated`/`service_role`. Unknown/blank-member rows are excluded from search; the timeline cursor is `(sent_at, message_id)` |
+| Summary cache | `whatsapp_person_summaries` PK `(user_id, person_key)`: summary, topics, counts, last message, model, status `pending`/`ready`/`unavailable`/`failed`, sanitized error, generated_at. Owner SELECT only; the worker writes. `whatsapp_person_summary_input(uuid, text, int)` is `security definer`, service-role only, capped at 500 messages; `whatsapp_person_summary_context(uuid, text)` returns the full counts/latest message for the cache's staleness check |
 | Import size | `whatsapp-exports` raised to 50 MiB and `text/plain` + zip MIME types. 50 MiB is the hosted project's global Storage limit; larger exports need the on-device follow-up |
 | Proof | `backend/supabase/qa/whatsapp-people-schema-check.sql` (rolled back): normalization/triggers, unknown exclusion, live+archive dedupe, materials, two-user isolation, summary ACLs, provenance lock |
 
@@ -786,7 +786,8 @@ dropped afterwards.
   types include `raw_messages.sender_key`/`person_key`,
   `integration_messages` archive/media columns, `integration_runs.archive_label`/
   `media_count`, `documents.source_import_*`, `whatsapp_person_summaries` and
-  the four read functions.
+  the owner-scoped read functions plus the service-only summary input/context
+  functions.
 
 Re-run/verify locally:
 

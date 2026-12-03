@@ -60,6 +60,26 @@ web app (Server Action) ──writes──▶ whatsapp_sessions.desired_state
   text (`SESSION_MESSAGES` in `src/session/runner.ts`). QR payloads,
   credentials, message text, file names and phone numbers are never logged.
 
+## Sender names in history
+
+History batches often arrive with an empty `msg.pushName`, which is why the
+first link stored every message as "Unknown member". The bridge now builds an
+in-memory participant directory on open:
+
+- `groupFetchAllParticipating()` already returns `participants`; the existing
+  allowlist needs no new socket permission. `discoverGroups` indexes both the
+  phone JID and the LID for each participant, with the saved contact name,
+  verified name and push name as the fallback order.
+- `parseGroupMessage` uses `pushName` first, then the directory, then
+  "Unknown member". The directory lives only in process memory; no JID or LID
+  is written to the database or logged.
+- The database stores the display name plus `sender_key =
+  sha256(user_id | participant JID)`. A later rename follows that key across all
+  of the sender's rows; a row still stored as "Unknown member" is repaired by
+  WhatsApp message id when history is replayed.
+- If WhatsApp does not replay history after a re-link, the mobile chat import is
+  the reliable way to populate names for older messages.
+
 ## Run it (local)
 
 Prerequisites: the local Supabase stack up with the group-sync migrations

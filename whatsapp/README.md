@@ -5,6 +5,11 @@ WhatsApp chat export (the hosted path) or reads WhatsApp Web live through
 Selenium (self-host only), detects event-like messages, and writes runs,
 messages and candidates into Supabase for review on `/integrations`.
 
+It also serves the mobile **archive import**: a WhatsApp `.zip` (chat text +
+media) or `.txt` is parsed into `integration_messages` with
+`retention='archive'`, and supported attachments become ordinary `documents`
+rows. Archive imports do not detect events or create review candidates.
+
 ## Review modes
 
 Every run records its review mode — chosen at upload; live scans run in manual
@@ -45,9 +50,33 @@ the `DATE_ORDER` env is consulted only by `live._sort_key`.
   scroll back and collect messages before persisting them through the same
   path as export. Live mode is single-tenant — a dedicated worker host, never a
   shared one.
+- **Archive** (mobile): the app uploads a `.zip` or `.txt` to the same private
+  bucket; `run_archive` parses it, stores `retention='archive'` messages and
+  supported materials, and skips the event extractor entirely. The upload is
+  deleted when the job settles; the parsed archive stays until the user deletes
+  the import.
 
 Live mode is the only path that needs `requirements-live.txt` and Chrome; the
-worker host that serves export/push never installs them.
+worker host that serves export/archive/push never installs them.
+
+### Archive imports
+
+- **Size:** 50 MiB per upload — the hosted project's global Storage limit. The
+  mobile app rejects a larger file before reserving a run.
+- **Zip safety:** entries are read in memory, never extracted to disk. Path
+  traversal and encrypted entries are rejected; 2,000 entries, 500 MiB
+  uncompressed total, 25 MiB per supported file and 25 MiB chat text are the
+  bounds; a compression ratio above 100 on a file over 10 MiB is rejected.
+- **Materials:** PDF, DOCX, PPTX, JPEG and PNG are stored in the existing
+  `documents` bucket (`source='whatsapp_import'`, `file_sha256` dedupe). Videos,
+  audio, stickers and other files are skipped without buffering.
+- **Messages:** up to 50,000 per archive run (`ARCHIVE_MESSAGE_CAP`), inserted
+  in batches of 500; the run records `message_count`/`media_count`.
+- **No extraction:** archive runs never call Gemini, never create candidates and
+  never touch the review queue.
+- **Deletion:** deleting an import removes its messages and the uploaded
+  object; materials stay in Documents by design (the provenance links are
+  `ON DELETE SET NULL`).
 
 ## Job protocol
 
@@ -65,7 +94,7 @@ payload. Exit code 0 means the action completed; a non-zero exit prints
 | action | payload | behaviour |
 |---|---|---|
 | `whatsapp.connect` | `{ "connectionId": uuid }` | launch the user's profile, publish the rotating QR through `set_whatsapp_qr`, mark the connection `connected` and clear the QR on login, or `error` on timeout |
-| `whatsapp.sync` | `{ "runId": uuid }` | export: download and parse the run's object; live: collect the named chat via the per-user profile; both write messages/candidates and settle the run |
+| `whatsapp.sync` | `{ "runId": uuid }` | export: download and parse the run's object; live: collect the named chat via the per-user profile; archive: parse the uploaded `.zip`/`.txt` into archived messages + materials without extraction; all settle the run |
 | `whatsapp.push` | `{ "candidateId": uuid }` | push a confirmed candidate to the connected Google Calendar (idempotent) |
 | `whatsapp.disconnect` | `{ "userId": uuid }` | delete the user's on-disk browser profile |
 
@@ -108,8 +137,9 @@ the keys. All are non-public, server-side values.
 | `WHATSAPP_MESSAGE_CAP` / `WHATSAPP_CANDIDATE_CAP` | hard per-run stops (5000 / 500) |
 | `LIVE_QR_TIMEOUT`, `LIVE_MAX_MESSAGES`, `LIVE_SCROLL_WAIT`, `LIVE_STALE_ROUNDS` | live-mode knobs (QR wait seconds, scroll cap, scroll pause, patient empty rounds) |
 
-`WHATSAPP_PYTHON` (interpreter selection) and `WHATSAPP_SYNC_TIMEOUT`
-(export-sync seconds) are read by the Node worker, not by the service; both are
+`WHATSAPP_PYTHON` (interpreter selection), `WHATSAPP_SYNC_TIMEOUT`
+(export-sync seconds) and `WHATSAPP_ARCHIVE_TIMEOUT` (archive-sync seconds,
+default 600) are read by the Node worker, not by the service; both are
 documented in `backend/.env.example`.
 
 `UNIPILOT_INTEGRATIONS_KEY` rotation: call
@@ -124,7 +154,7 @@ The host that runs `npm run worker -w backend` (the Node worker in
 satisfy:
 
 1. **Python 3.11+** and the dependency groups: `requirements.txt` for
-   export/push, plus `requirements-google.txt` for `whatsapp.push`, and
+   export/archive/push, plus `requirements-google.txt` for `whatsapp.push`, and
    `requirements-live.txt` only on the single-tenant live host.
 2. **Environment** supplied through the platform secret store (locally
    inherited from `backend/.env` by the worker's
@@ -186,8 +216,11 @@ probe and the worker spawn (default `python`).
 
 - Uploaded export objects are deleted as soon as the sync job reaches a
   terminal state (success, permanent failure, or attempts exhausted).
-- Raw messages (`integration_messages`) are purged best-effort after 30 days on
-  the next `/integrations` read, and deleted immediately on disconnect.
+- Standard raw messages (`integration_messages.retention='standard'`) are
+  purged best-effort after 30 days on the next `/integrations` read, and deleted
+  immediately on disconnect.
+- `retention='archive'` messages are never auto-purged; they are deleted only
+  when the user deletes the import. Extracted materials stay in Documents.
 - The live QR is a login credential: encrypted at rest, 60-second TTL, cleared
   on connect/timeout/disconnect, and never logged or persisted in the clear.
 - Candidate rows keep only the single reviewed message as provenance; the bulk
