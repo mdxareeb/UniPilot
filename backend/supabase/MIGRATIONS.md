@@ -165,12 +165,16 @@ The hosted project is production.
 | `20261130141000_service_role_grants.sql` | Restore Supabase's standard schema-wide `service_role` grants so a rebuilt hosted project can run the worker, bridge and Bearer routes (fixes `42501`) |
 | `20261130152000_whatsapp_live_review_mode.sql` | Live sync review mode on `whatsapp_sessions` (`manual`/`balanced`/`automatic`, default `balanced`); separates the live setting from the export flow's `integration_connections.review_mode` |
 | `20261130161000_focus_wifi_hotspot.sql` | Adds the `wifi_hotspot` focus trigger and puts `autoFocusEnabled`/`dndEnabled` in the device summary so the board follows the app's switches |
+| `20261203120000_whatsapp_people_archive.sql` | WhatsApp people archive: `raw_messages.sender_key`/`person_key`, `integration_messages` archive retention + media columns, `integration_runs.mode='archive'` + `archive_label`/`media_count`, imported document provenance, `whatsapp_person_summaries`, and the owner-scoped search/profile/timeline + service-only summary-input functions |
+| `20261203120100_whatsapp_exports_archive_bucket.sql` | `whatsapp-exports` raised to 50 MiB and accepts `.zip` (`text/plain` + `application/zip` + `application/x-zip-compressed`); 50 MiB is the hosted project's global Storage limit |
+| `20261203120200_ingest_sender_keys.sql` | `ingest_raw_messages` carries `sender_key` and repairs renamed/unknown history senders before the idempotent insert |
 | `qa/desk-companion-schema-check.sql` | Rolled-back SQL proof of Desk Companion RLS/column grants, token/session ACLs, owner guards and one-active-session |
 | `qa/google-calendar-schema-check.sql` | Rolled-back SQL proof of the Google Calendar contract (RLS isolation, state table unreachable, calendar defaults, provenance/export-id locks, disconnect semantics) |
 | `qa/whatsapp-group-sync-ingest-check.sql` | Rolled-back SQL proof of the ingest RPCs (active-only, replay no-op, ids-only jobs, owner scoping, grants) |
 | `qa/whatsapp-group-sync-pairing-check.sql` | Rolled-back SQL proof of the pairing RPCs (phone sanitising and rejection, ciphertext at rest, code expiry, clear, grants) |
 | `qa/whatsapp-group-sync-rpc-check.sql` | Rolled-back SQL proof of the session RPCs (round trip, ciphertext at rest, wrong key raises, QR expiry, grants) |
 | `qa/whatsapp-group-sync-schema-check.sql` | Rolled-back SQL proof of the group-sync schema contract (RLS isolation, secrets, provenance locks, purge survival) |
+| `qa/whatsapp-people-schema-check.sql` | Rolled-back SQL proof of the people archive (normalization/triggers, unknown-member exclusion, live+archive dedupe, materials, two-user isolation, summary ACLs, provenance lock) |
 | `ops/reconcile-legacy-profiles-preflight.sql` | Hosted preflight (rename + drop legacy trigger), run manually after approval |
 | `ops/generate-types.sh` | Regenerate `frontend/lib/supabase/database.types.ts` from the local schema (Task 20.8) |
 | `ops/check-types.sh` | Manual drift check: regenerate and diff against the committed types |
