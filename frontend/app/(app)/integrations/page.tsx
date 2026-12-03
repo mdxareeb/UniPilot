@@ -16,6 +16,7 @@ import { IntegrationCard } from "./_components/IntegrationCard";
 import { PresentonCard } from "./_components/PresentonCard";
 import { WhatsAppCard } from "./_components/WhatsAppCard";
 import { WhatsAppGroupsCard } from "./_components/WhatsAppGroupsCard";
+import { WhatsAppPeopleCard } from "./_components/WhatsAppPeopleCard";
 
 /**
  * Integrations (14.13; 46.15 P5.1; F3): the WhatsApp card is real, the
@@ -79,6 +80,9 @@ export default async function IntegrationsPage() {
             guest={!access}
             enabled={groupSyncEnabled}
           />
+        </li>
+        <li className="min-w-0">
+          <WhatsAppPeopleCard />
         </li>
         <li className="min-w-0">
           <IntegrationCard
