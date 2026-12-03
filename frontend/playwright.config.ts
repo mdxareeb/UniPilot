@@ -435,7 +435,7 @@ export default defineConfig({
       // `whatsapp-groups` is the live group-sync panel (Stage 1); it seeds
       // `whatsapp_sessions`/`monitored_groups` for QA1 and never touches the
       // worker, so the shared lock is not needed there.
-      testMatch: /whatsapp-(ui|export|groups|api)\.spec\.ts/,
+      testMatch: /whatsapp-(ui|export|groups|api|archive)\.spec\.ts/,
       // The groups and api specs share one QA1 session row: never in parallel.
       workers: 1,
       timeout: 240_000,

@@ -67,3 +67,21 @@ export const WHATSAPP_GROUPS_FORGOTTEN_NOTE =
   "Removed from UniPilot. The bridge wasn't running, so also remove UniPilot from WhatsApp > Linked devices on your phone.";
 export const WHATSAPP_GROUPS_CAPTURE_NOTE =
   "Turning this on captures messages from that moment forward.";
+
+/**
+ * Archive imports (2026-12): the mobile app's full-history .zip/.txt path.
+ * The hosted Storage limit is 50 MiB; a larger export is rejected before a run
+ * row exists.
+ */
+export const WHATSAPP_ARCHIVE_INVALID_FILE_ERROR =
+  "Choose a WhatsApp chat export: a .zip with media or a .txt, up to 50 MB.";
+export const WHATSAPP_ARCHIVE_TOO_LARGE_ERROR =
+  "That export is larger than the 50 MB import limit. Export without media, or use a smaller chat.";
+export const WHATSAPP_ARCHIVE_ACTIVE_ERROR =
+  "A chat import is already running. Wait for it to finish.";
+export const WHATSAPP_ARCHIVE_RATE_ERROR =
+  "You've started 10 chat imports in the last 24 hours. Try again tomorrow.";
+export const WHATSAPP_ARCHIVE_NOT_FOUND_ERROR =
+  "That import is no longer available.";
+export const WHATSAPP_ARCHIVE_UPLOAD_ERROR =
+  "The export didn't finish uploading. Please try again.";
