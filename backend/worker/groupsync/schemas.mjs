@@ -115,6 +115,15 @@ export const ImageClassSchema = z.object({
   confidence: z.number().min(0).max(1),
 });
 
+export const PersonSummarySchema = z.object({
+  summary: z.string().trim().min(1).max(1200),
+  topics: z
+    .array(z.string().trim().min(1).max(40))
+    .max(8)
+    .nullable()
+    .optional(),
+});
+
 /** JSON Schema for the request, without the `$schema` key the API does not want. */
 export function toRequestSchema(schema) {
   const json = z.toJSONSchema(schema, { io: "input", unrepresentable: "any" });

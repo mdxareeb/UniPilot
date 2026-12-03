@@ -27,6 +27,7 @@
 import { processDocument } from "./documentProcessing.mjs";
 import { reindexDocument } from "./documentReindex.mjs";
 import { whatsappExtract } from "./groupsync/extractMessage.mjs";
+import { whatsappPersonSummary } from "./groupsync/personSummary.mjs";
 import { gcalSync } from "./gcal/sync.mjs";
 import { exportPresentation, generatePresentation } from "./presentationJobs.mjs";
 import {
@@ -57,6 +58,11 @@ export const handlers = {
   // captured message with Gemini. Ids-only payload `{ rawMessageId }`; see
   // groupsync/extractMessage.mjs.
   "whatsapp.extract": whatsappExtract,
+
+  // WhatsApp people (2026-12): cache a short AI dossier for one normalized
+  // person key. Ids-only payload `{ userId, personKey, displayName }`; see
+  // groupsync/personSummary.mjs.
+  "whatsapp.person_summary": whatsappPersonSummary,
 
   // Google Calendar sync (P-gcal): one incremental inbound pass plus the
   // opt-in outbound export, ids-only payload `{ userId }`; see gcal/sync.mjs.
