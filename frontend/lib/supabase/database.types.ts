@@ -2071,6 +2071,15 @@ export type Database = {
           person_key: string
         }[]
       }
+      whatsapp_person_summary_context: {
+        Args: { p_person_key: string; p_user_id: string }
+        Returns: {
+          display_name: string
+          last_message_at: string
+          material_count: number
+          message_count: number
+        }[]
+      }
       whatsapp_person_summary_input: {
         Args: { p_limit?: number; p_person_key: string; p_user_id: string }
         Returns: {

@@ -500,6 +500,7 @@ as $$
     count(*) filter (where p.is_import)::integer as import_count
   from people p
   where p.person_key <> 'unknown member'
+    and p.person_key <> ''
     and (
       coalesce(p_query, '') = ''
       or p.person_key like '%' ||

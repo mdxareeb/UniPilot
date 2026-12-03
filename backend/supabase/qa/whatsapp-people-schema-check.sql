@@ -91,6 +91,13 @@ begin
     (user_id, group_jid, whatsapp_msg_id, fingerprint, sender_name, sender_key,
      sent_at, raw_text, media_type, status)
   values
+    (u1, 'people-a@g.us', 'A5', repeat('e', 64), '', null,
+     '2026-11-18T10:04:00Z', 'blank sender text', 'none', 'processed');
+
+  insert into public.raw_messages
+    (user_id, group_jid, whatsapp_msg_id, fingerprint, sender_name, sender_key,
+     sent_at, raw_text, media_type, status)
+  values
     (u2, 'people-b@g.us', 'B1', repeat('e', 64), 'Alice Smith', repeat('3', 64),
      '2026-11-18T10:00:00Z', 'Other user Alice', 'none', 'processed')
   returning id into b1;
@@ -156,7 +163,16 @@ begin
   if (select person_key from public.raw_messages where id = m4) <> 'unknown member' then
     raise exception 'CHECK FAILED: unknown sender did not normalize to unknown member';
   end if;
-  raise notice 'ok   normalization and person_key triggers';
+  if (select person_key from public.raw_messages where whatsapp_msg_id = 'A5') <> '' then
+    raise exception 'CHECK FAILED: blank sender did not normalize to the empty key';
+  end if;
+
+  select message_count into n
+    from public.whatsapp_person_summary_context(u1, 'alice smith');
+  if n <> 4 then
+    raise exception 'CHECK FAILED: summary context returned % messages, expected 4', n;
+  end if;
+  raise notice 'ok   normalization, person_key triggers and summary context';
 
   -- ---- read model as user A ------------------------------------------------
   perform set_config('request.jwt.claims',
@@ -178,6 +194,9 @@ begin
   if n <> 2 then raise exception 'CHECK FAILED: recent people returned % rows', n; end if;
   if exists (select 1 from public.search_whatsapp_people('', 30) where person_key = 'unknown member') then
     raise exception 'CHECK FAILED: unknown member leaked into the people list';
+  end if;
+  if exists (select 1 from public.search_whatsapp_people('', 30) where person_key = '') then
+    raise exception 'CHECK FAILED: blank sender leaked into the people list';
   end if;
 
   select count(*) into n from public.whatsapp_person_profile('alice smith');
