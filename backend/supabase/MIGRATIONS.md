@@ -169,6 +169,7 @@ The hosted project is production.
 | `20261203120100_whatsapp_exports_archive_bucket.sql` | `whatsapp-exports` raised to 50 MiB and accepts `.zip` (`text/plain` + `application/zip` + `application/x-zip-compressed`); 50 MiB is the hosted project's global Storage limit |
 | `20261203120200_ingest_sender_keys.sql` | `ingest_raw_messages` carries `sender_key` and repairs renamed/unknown history senders before the idempotent insert |
 | `20261203120400_whatsapp_person_summary_context.sql` | Service-role summary context: full message/material counts and the latest message time for the AI cache's staleness check |
+| `20261204120000_revoke_secret_table_grants.sql` | Re-revokes direct `service_role` access to the RPC-only `whatsapp_session_secrets`, `whatsapp_auth_keys` and `google_calendar_credentials` tables after the schema-wide service-role grant fix |
 | `qa/desk-companion-schema-check.sql` | Rolled-back SQL proof of Desk Companion RLS/column grants, token/session ACLs, owner guards and one-active-session |
 | `qa/google-calendar-schema-check.sql` | Rolled-back SQL proof of the Google Calendar contract (RLS isolation, state table unreachable, calendar defaults, provenance/export-id locks, disconnect semantics) |
 | `qa/whatsapp-group-sync-ingest-check.sql` | Rolled-back SQL proof of the ingest RPCs (active-only, replay no-op, ids-only jobs, owner scoping, grants) |
