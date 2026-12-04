@@ -53,17 +53,23 @@ test.describe("whatsapp retention", () => {
   test("overview read purges messages older than 30 days", async ({ page }) => {
     const run = await service.from("integration_runs").insert({
       user_id: qa1Id, mode: "export", status: "succeeded",
-      storage_path: `${qa1Id}/seed/export.txt`, message_count: 2,
+      storage_path: `${qa1Id}/seed/export.txt`, message_count: 3,
     }).select("id").single();
     expect(run.error, `run seed: ${run.error?.message}`).toBeNull();
     runIds.push(run.data!.id);
     const seeded = await service.from("integration_messages").insert([
       { run_id: run.data!.id, user_id: qa1Id, position: 0, sender: "old",
         sent_at: new Date().toISOString(), body: "old body",
+        retention: "standard",
         created_at: new Date(Date.now() - 31 * 86_400_000).toISOString() },
       { run_id: run.data!.id, user_id: qa1Id, position: 1, sender: "new",
         sent_at: new Date().toISOString(), body: "new body",
+        retention: "standard",
         created_at: new Date().toISOString() },
+      { run_id: run.data!.id, user_id: qa1Id, position: 2, sender: "archive",
+        sent_at: new Date().toISOString(), body: "archive body",
+        retention: "archive",
+        created_at: new Date(Date.now() - 31 * 86_400_000).toISOString() },
     ]).select("id");
     expect(seeded.error, `messages seed: ${seeded.error?.message}`).toBeNull();
     messageIds.push(...seeded.data!.map((row) => row.id));
@@ -74,7 +80,9 @@ test.describe("whatsapp retention", () => {
     const remaining = await service.from("integration_messages")
       .select("id, body").eq("run_id", run.data!.id);
     expect(remaining.error, `messages read: ${remaining.error?.message}`).toBeNull();
-    expect(remaining.data?.map((row) => row.body)).toEqual(["new body"]);
+    expect(remaining.data?.map((row) => row.body).sort()).toEqual(
+      ["archive body", "new body"].sort(),
+    );
   });
 
   test("an abandoned queued run fails after the one-hour stale window", async ({ page }) => {
