@@ -70,6 +70,9 @@ export async function purgeExpiredWhatsAppMessages(
     .from("integration_messages")
     .delete()
     .eq("user_id", userId)
+    // Imported chats are an archive: they persist until the user deletes the
+    // import. Only the event-scan rows keep the 30-day purge.
+    .eq("retention", "standard")
     .lt("created_at", cutoff);
 }
 
@@ -218,6 +221,8 @@ export async function getWhatsAppOverview(
       .from("integration_runs")
       .select(RUN_COLUMNS)
       .eq("user_id", userId)
+      // Archive imports have their own list on the People screen.
+      .neq("mode", "archive")
       .order("created_at", { ascending: false })
       .order("id", { ascending: true }),
     getCandidatePoll(userId),

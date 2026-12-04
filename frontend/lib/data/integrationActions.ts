@@ -359,7 +359,10 @@ export async function disconnectWhatsAppAction() {
     const deleted = await service
       .from("integration_messages")
       .delete()
-      .eq("user_id", user.id);
+      .eq("user_id", user.id)
+      // A legacy scan disconnect removes the 30-day scan rows only. Imported
+      // chat archives stay until the user deletes the import.
+      .eq("retention", "standard");
     if (deleted.error) throw new Error("Failed to disconnect WhatsApp.");
 
     await enqueueJob(
