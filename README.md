@@ -40,12 +40,12 @@ Exactly two env files — one per side, both git-ignored:
 
 - `frontend/.env` — the frontend: `NEXT_PUBLIC_SUPABASE_URL`,
   `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (test/seed tooling
-  only), the QA passwords, the Google/WhatsApp/assistant server-only keys, the
-  Presenton pair and — when introduced — future *public* keys. Next.js loads it,
-  and `playwright.config.ts` loads it explicitly for the QA suite.
+  only), the QA passwords, the Google/WhatsApp/assistant server-only keys and —
+  when introduced — future *public* keys. Next.js loads it, and
+  `playwright.config.ts` loads it explicitly for the QA suite.
 - `backend/.env` — the backend: `SUPABASE_URL` (the backend-side alias of the
   same public URL), the public pair the worker reads directly, the service-role
-  key, the Presenton pair, the QA passwords and the WhatsApp worker knobs. The
+  key, the QA passwords and the WhatsApp worker knobs. The
   worker and the backend scripts load it with `node --env-file=.env`; the worker
   keeps its own copy on purpose (separate process).
 
@@ -83,35 +83,20 @@ the app needs, in order and idempotently:
 1. **WSL + Docker** — probes `docker info` inside the distro (booting it on
    first contact) and starts the daemon if it is down. Distro name:
    `UNIPILOT_WSL_DISTRO` (default `kali-linux`).
-2. **Presenton** — `ghcr.io/presenton/presenton:latest` on port 5001 with
-   `DISABLE_AUTH=true`, the `presenton-main/app_data` volume and
-   `--restart unless-stopped`: skipped when running, started when stopped,
-   created with those documented flags when missing (its `presenton-main/.env`
-   is passed through when present — the file itself is never read or printed).
-   `PRESENTON_URL` is probed.
-3. **Supabase** — skipped when `supabase status` says it is already running,
+2. **Supabase** — skipped when `supabase status` says it is already running,
    otherwise `supabase start` from `backend/` as root. The configured
    `NEXT_PUBLIC_SUPABASE_URL` / `SUPABASE_URL` is probed.
-4. **Worker** — `backend/worker/run.mjs` with
+3. **Worker** — `backend/worker/run.mjs` with
    `backend/.env`; skipped when an instance is already
    running.
-5. **Next dev** — the frontend's `next dev` (what `npm run dev -w frontend`
+4. **Next dev** — the frontend's `next dev` (what `npm run dev -w frontend`
    runs), skipped when something already serves `:3000`.
-6. **presenton-ui (optional)** — the re-themed fork of Presenton's frontend
-   (`presenton-ui/`, git-ignored, its own repo; see
-   `docs/superpowers/specs/2026-09-15-presenton-fork-theme-design.md`).
-   Skipped when the checkout is absent; started on `:5002` (`PRESENTON_UI_PORT`)
-   against `PRESENTON_ENGINE_URL` when present. A failed start or a crash only
-   warns — the edit wrapper falls back to the engine's own editor
-   (`resolveEditorUrl`), so the link is never dead. Manual command:
-   `cd presenton-ui && npm run dev`.
 
-URLs resolve environment → `frontend/.env` → defaults
-(`http://127.0.0.1:54937`, `http://localhost:5001`); no secret value is ever
-printed. **Honest degradation:** every infrastructure step only *warns* on
-failure — if Docker or Presenton cannot start, the app still runs and
-`/tools/presentation` keeps its existing blocked state. Only Next's exit ends
-the run; Ctrl+C stops the worker and the dev server.
+URLs resolve environment → `frontend/.env` → `http://127.0.0.1:54937`; no
+secret value is ever printed. **Honest degradation:** every infrastructure step
+only *warns* on failure — if Docker or Supabase cannot start, the app still
+runs. Only Next's exit ends the run; Ctrl+C stops the worker and the dev
+server.
 
 **Boot hook (optional; installed on this machine).**
 `scripts/wsl/unipilot-stack.service` plus the idempotent installer enable
@@ -127,9 +112,8 @@ the last exit. Remove it with `systemctl disable --now unipilot-stack && rm
 /etc/systemd/system/unipilot-stack.service`.
 
 **Caveats** — nothing survives a WSL restart by itself: Docker and the stack go
-down with the distro; the boot hook restores the stack, and Presenton revives
-through its restart policy as soon as Docker is back (unless it was stopped by
-hand). Windows `winnat` reserves TCP ranges at boot and any Supabase/Studio
+down with the distro; the boot hook restores the stack. Windows `winnat`
+reserves TCP ranges at boot and any Supabase/Studio
 port that lands inside one stops forwarding from Windows into WSL while the
 stack stays healthy — check `netsh interface ipv4 show excludedportrange
 protocol=tcp` in an elevated shell and see `QA_SESSION.md` §"WSL2

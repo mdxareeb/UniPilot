@@ -5,19 +5,14 @@
  *     npm run dev            # from the repo root (Windows host, PowerShell)
  *
  * Brings up, in order and idempotently: WSL + the Docker daemon (inside the
- * distro), the Presenton container (ghcr image, port 5001, DISABLE_AUTH,
- * app_data volume, restart policy), the local Supabase stack (`supabase
- * start`), the background worker (`backend/worker/run.mjs`), then Next's dev
- * server in the foreground. Every infrastructure step probes first and only
- * *warns* on failure: if Docker/Presenton/Supabase cannot start, the app still
- * runs and `/tools/presentation` keeps its existing blocked state. Only the
- * Next server's exit ends the run.
+ * distro), the local Supabase stack (`supabase start`), the background worker
+ * (`backend/worker/run.mjs`), then Next's dev server in the foreground. Every
+ * infrastructure step probes first and only *warns* on failure: if
+ * Docker/Supabase cannot start, the app still runs. Only the Next server's
+ * exit ends the run.
  *
  * Configuration, never hardcoded per machine:
  *   - `UNIPILOT_WSL_DISTRO`  — WSL2 distro (default `kali-linux`)
- *   - `PRESENTON_URL`        — where Presenton is probed (env, then
- *                              `frontend/.env`, then
- *                              `http://localhost:5001`)
  *   - `NEXT_PUBLIC_SUPABASE_URL` / `SUPABASE_URL` — probed the same way
  *     (fallback `http://127.0.0.1:54937`, the port chosen in QA_SESSION.md to
  *     dodge Windows' winnat-reserved ranges)
@@ -39,18 +34,14 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 
 import { parseEnvFile, resolveSetting } from "./lib/env.mjs";
-import { buildPresentonRunArgs, toWslPath, wslExecArgs } from "./lib/wsl.mjs";
+import { wslExecArgs } from "./lib/wsl.mjs";
 
 const ROOT = path.resolve(fileURLToPath(new URL(".", import.meta.url)), "..");
 const BACKEND_DIR = path.join(ROOT, "backend");
 const WORKER_ENTRY = path.join(BACKEND_DIR, "worker", "run.mjs");
 const FRONTEND_ENV_FILE = path.join(ROOT, "frontend", ".env");
 const BACKEND_ENV_FILE = path.join(ROOT, "backend", ".env");
-const PRESENTON_APP_DATA = path.join(ROOT, "presenton-main", "app_data");
-const PRESENTON_ENV_FILE = path.join(ROOT, "presenton-main", ".env");
-const PRESENTON_IMAGE = "ghcr.io/presenton/presenton:latest";
 const DEFAULT_SUPABASE_URL = "http://127.0.0.1:54937";
-const DEFAULT_PRESENTON_URL = "http://localhost:5001";
 const APP_PORT = 3000;
 const DOCKER_BOOT_MS = 30_000;
 const HTTP_PROBE_TIMEOUT_MS = 2_500;
@@ -76,21 +67,8 @@ const supabaseUrl = resolveSetting("NEXT_PUBLIC_SUPABASE_URL", {
     fallback: DEFAULT_SUPABASE_URL,
   }),
 });
-const presentonUrl = resolveSetting("PRESENTON_URL", {
-  processEnv: process.env,
-  fileEnv,
-  fallback: DEFAULT_PRESENTON_URL,
-});
-const PRESENTON_UI_DIR = path.join(ROOT, "presenton-ui");
-const presentonUiPort = resolveSetting("PRESENTON_UI_PORT", {
-  processEnv: process.env,
-  fileEnv,
-  fallback: "5002",
-});
-
 let workerChild = null;
 let nextChild = null;
-let uiChild = null;
 let shuttingDown = false;
 
 /** Run one command inside the distro as root (the docker socket is root-only). */
@@ -118,7 +96,7 @@ async function ensureDocker() {
   }
 
   if (runWsl(["true"]).error) {
-    warn("wsl.exe could not start the distro — skipping Docker, Presenton and Supabase");
+    warn("wsl.exe could not start the distro - skipping Docker and Supabase");
     return false;
   }
 
@@ -134,92 +112,8 @@ async function ensureDocker() {
     }
   }
 
-  warn("docker: did not come up within 30s — skipping Presenton and Supabase");
+  warn("docker: did not come up within 30s - skipping Supabase");
   return false;
-}
-
-async function ensurePresenton() {
-  const inspect = runWsl(["docker", "inspect", "-f", "{{.State.Status}}", "presenton"]);
-  if (inspect.status === 0) {
-    const state = inspect.stdout.trim();
-    if (state === "running") {
-      log("presenton: already running");
-    } else {
-      log(`presenton: container is ${state} — starting it`);
-      const started = runWsl(["docker", "start", "presenton"]);
-      if (started.status !== 0) {
-        warn(`presenton: docker start failed (exit ${started.status}) — continuing without it`);
-        return false;
-      }
-    }
-  } else {
-    log("presenton: container missing — creating it from the ghcr image");
-    runWsl(["mkdir", "-p", toWslPath(PRESENTON_APP_DATA)]);
-    const created = runWsl([
-      "docker",
-      ...buildPresentonRunArgs({
-        image: PRESENTON_IMAGE,
-        appDataDir: toWslPath(PRESENTON_APP_DATA),
-        envFile: existsSync(PRESENTON_ENV_FILE) ? toWslPath(PRESENTON_ENV_FILE) : null,
-      }),
-    ]);
-    if (created.status !== 0) {
-      warn(`presenton: docker run failed (exit ${created.status}) — continuing without it`);
-      return false;
-    }
-  }
-
-  const status = await waitForHttp(`${presentonUrl}/`);
-  if (status === null) {
-    warn(`presenton: not answering at ${presentonUrl} yet — continuing; the tool reports honestly`);
-    return false;
-  }
-  log(`presenton: reachable at ${presentonUrl}`);
-  return true;
-}
-
-/**
- * Optional (Task 31.x fork): start the re-themed Presenton UI when its checkout
- * is present. Warn-only by design — a missing checkout, a failed start or a
- * crashed child never fails the dev environment; the tool page's edit wrapper
- * keeps its engine-editor fallback (`resolveEditorUrl` in the adapter).
- */
-async function ensurePresentonUi() {
-  if (!existsSync(path.join(PRESENTON_UI_DIR, "package.json"))) {
-    log("presenton-ui: fork not present — skipping the themed editor");
-    return false;
-  }
-
-  const uiUrl = `http://localhost:${presentonUiPort}`;
-  if (await portOpen(Number(presentonUiPort))) {
-    log(`presenton-ui: already serving on :${presentonUiPort}`);
-    return true;
-  }
-
-  log(`presenton-ui: starting the themed editor on :${presentonUiPort}...`);
-  uiChild = spawn(process.execPath, [path.join(PRESENTON_UI_DIR, "scripts", "dev.mjs")], {
-    cwd: PRESENTON_UI_DIR,
-    stdio: "inherit",
-    windowsHide: true,
-    env: {
-      ...process.env,
-      PORT: String(presentonUiPort),
-      PRESENTON_ENGINE_URL: presentonUrl,
-    },
-  });
-  uiChild.on("exit", (code) => {
-    if (!shuttingDown) {
-      warn(`presenton-ui exited (code ${code}) — the engine editor stays available`);
-    }
-  });
-
-  const status = await waitForHttp(uiUrl);
-  if (status === null) {
-    warn(`presenton-ui: not answering at ${uiUrl} yet — falling back to the engine editor`);
-    return false;
-  }
-  log(`presenton-ui: reachable at ${uiUrl}`);
-  return true;
 }
 
 async function ensureSupabase() {
@@ -339,7 +233,7 @@ function forceKill(child) {
 function shutdown(exitCode = 0) {
   if (shuttingDown) return;
   shuttingDown = true;
-  log("shutting down (worker + next dev + presenton-ui)...");
+  log("shutting down (worker + next dev)...");
 
   // In a terminal, Ctrl+C reaches the worker and Next directly through the
   // console, and their SIGINT handlers stop them gracefully. On Windows
@@ -347,7 +241,7 @@ function shutdown(exitCode = 0) {
   // the console signal first; the forced kill is only a backstop.
   const firstKillMs = process.platform === "win32" ? 1_500 : 0;
   setTimeout(() => {
-    for (const child of [workerChild, nextChild, uiChild]) {
+    for (const child of [workerChild, nextChild]) {
       if (child && child.exitCode === null) {
         try {
           child.kill("SIGINT");
@@ -361,7 +255,6 @@ function shutdown(exitCode = 0) {
   setTimeout(() => {
     forceKill(workerChild);
     forceKill(nextChild);
-    forceKill(uiChild);
   }, 5_000).unref();
   setTimeout(() => process.exit(exitCode), 8_000).unref();
   process.exitCode = exitCode;
@@ -377,11 +270,9 @@ async function main() {
 
   const dockerUp = await ensureDocker();
   if (dockerUp) {
-    await ensurePresenton();
     await ensureSupabase();
-    await ensurePresentonUi();
   } else {
-    warn("continuing without Presenton and Supabase — the app runs and blocked states stay honest");
+    warn("continuing without Docker and Supabase - the app runs");
   }
 
   const existingWorker = findExistingWorker();
@@ -421,7 +312,7 @@ async function main() {
     });
   }
 
-  log(`ready — app http://localhost:${APP_PORT}  presenton ${presentonUrl}  supabase ${supabaseUrl}`);
+  log(`ready - app http://localhost:${APP_PORT}  supabase ${supabaseUrl}`);
 
   if (!workerChild && !nextChild) {
     log("everything already up; nothing to supervise");

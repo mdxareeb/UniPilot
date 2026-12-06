@@ -28,7 +28,7 @@
   `firmware/desk-companion/README.md`.
 - Root scripts orchestrate the workspaces:
   `npm run dev` = the one-command local environment (`scripts/start-env.mjs`:
-  WSL/Docker → Presenton → Supabase → worker → Next; `npm run dev:web` is Next
+  WSL/Docker → Supabase → worker → Next; `npm run dev:web` is Next
   alone, Windows host only — see README.md §"One-command local environment"),
   `npm run build|start|lint|typecheck|test` (frontend),
   `npm run test:scripts` (root `scripts/` Node tests) and
