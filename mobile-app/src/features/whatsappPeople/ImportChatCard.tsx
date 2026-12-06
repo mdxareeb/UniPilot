@@ -87,6 +87,11 @@ export function ImportChatCard({ state }: { state: ImportsState }) {
               {state.pendingName}
             </AppText>
           ) : null}
+          {state.stage !== null ? (
+            <AppText variant="mono" color={theme.colors.mutedForeground}>
+              {state.stage}
+            </AppText>
+          ) : null}
           <View
             style={{
               height: 4,

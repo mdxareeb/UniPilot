@@ -1,5 +1,5 @@
 import * as DocumentPicker from "expo-document-picker";
-import { File, Paths } from "expo-file-system";
+import { File, FileMode, Paths } from "expo-file-system";
 import * as FileSystem from "expo-file-system/legacy";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
@@ -20,6 +20,9 @@ const SUPABASE_URL = (process.env.EXPO_PUBLIC_SUPABASE_URL ?? "").trim();
 const SUPABASE_ANON_KEY = (
   process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? ""
 ).trim();
+
+/** Native read size: only this much of the export enters JS memory at once. */
+const READ_CHUNK_BYTES = 8 * 1024 * 1024;
 
 export type ImportPhase = "idle" | "uploading" | "processing";
 
@@ -84,6 +87,11 @@ async function uploadArchiveFile(options: {
  * `${uploadPath}.partNNN`. Storage caps every object at 50 MiB on the Free
  * plan, so this is what lets a 130 MB export through; the worker joins the
  * parts in memory before parsing.
+ *
+ * The source is read through a native `FileHandle`, one part at a time.
+ * `File.slice()` looks convenient but reads the *whole* file into JS memory
+ * synchronously (`bytesSync()`) before slicing — on a 130 MB export that is a
+ * 130 MB allocation per part, which freezes or OOM-kills the app.
  */
 async function uploadArchiveParts(options: {
   uri: string;
@@ -91,39 +99,56 @@ async function uploadArchiveParts(options: {
   uploadPath: string;
   partCount: number;
   mimeType: string;
+  onPart: (part: number) => void;
   onProgress: (percent: number) => void;
 }): Promise<void> {
   const source = new File(options.uri);
-  for (let index = 0; index < options.partCount; index += 1) {
-    const start = index * WHATSAPP_ARCHIVE_PART_BYTES;
-    const end = Math.min(
-      options.totalBytes,
-      start + WHATSAPP_ARCHIVE_PART_BYTES,
-    );
-    const part = new File(
-      Paths.cache,
-      `unipilot-import-${Date.now()}-${index}.part`,
-    );
-    try {
-      const buffer = await source.slice(start, end).arrayBuffer();
-      part.create({ overwrite: true });
-      part.write(new Uint8Array(buffer));
-      await uploadArchiveFile({
-        uri: part.uri,
-        uploadPath: archivePartPath(options.uploadPath, index + 1),
-        mimeType: options.mimeType,
-        onProgress: (percent) =>
-          options.onProgress(
-            Math.round(((index + percent / 100) / options.partCount) * 100),
-          ),
-      });
-    } finally {
+  const handle = source.open(FileMode.ReadOnly);
+  try {
+    for (let index = 0; index < options.partCount; index += 1) {
+      const start = index * WHATSAPP_ARCHIVE_PART_BYTES;
+      const end = Math.min(
+        options.totalBytes,
+        start + WHATSAPP_ARCHIVE_PART_BYTES,
+      );
+      const expected = end - start;
+      options.onPart(index + 1);
+      const part = new File(
+        Paths.cache,
+        `unipilot-import-${Date.now()}-${index}.part`,
+      );
       try {
-        part.delete();
-      } catch {
-        // Best-effort cache cleanup.
+        part.create({ overwrite: true });
+        // Copy the part in small native reads so the JS heap never holds a
+        // whole 45 MiB part (let alone the whole export).
+        for (let offset = start; offset < end; offset += READ_CHUNK_BYTES) {
+          const length = Math.min(READ_CHUNK_BYTES, end - offset);
+          handle.offset = offset;
+          const bytes = handle.readBytes(length);
+          if (bytes.byteLength !== length) {
+            throw new WhatsAppApiError("server", ARCHIVE_UPLOAD_FAILED);
+          }
+          part.write(bytes, { append: offset > start });
+        }
+        await uploadArchiveFile({
+          uri: part.uri,
+          uploadPath: archivePartPath(options.uploadPath, index + 1),
+          mimeType: options.mimeType,
+          onProgress: (percent) =>
+            options.onProgress(
+              Math.round(((index + percent / 100) / options.partCount) * 100),
+            ),
+        });
+      } finally {
+        try {
+          part.delete();
+        } catch {
+          // Best-effort cache cleanup.
+        }
       }
     }
+  } finally {
+    handle.close();
   }
 }
 
@@ -141,6 +166,7 @@ export function useImports() {
   const [busy, setBusy] = useState(false);
   const [phase, setPhase] = useState<ImportPhase>("idle");
   const [progress, setProgress] = useState(0);
+  const [stage, setStage] = useState<string | null>(null);
   const [pendingName, setPendingName] = useState<string | null>(null);
   const mounted = useRef(true);
 
@@ -238,6 +264,7 @@ export function useImports() {
     setBusy(true);
     setPhase("uploading");
     setProgress(0);
+    setStage("Preparing your export…");
     setPendingName(asset.name);
     try {
       const reserved = await peopleApi.reserveImport({
@@ -252,12 +279,18 @@ export function useImports() {
         uploadPath: reserved.uploadPath,
         partCount: reserved.partCount,
         mimeType: check.mimeType,
+        onPart: (part) => {
+          if (mounted.current) {
+            setStage(`Uploading part ${part} of ${reserved.partCount}…`);
+          }
+        },
         onProgress: (percent) => {
           if (mounted.current) setProgress(percent);
         },
       });
       if (!mounted.current) return;
       setPhase("processing");
+      setStage("Starting the import…");
       await peopleApi.finalizeImport(reserved.runId);
       if (!mounted.current) return;
       setNotice("Import started. Messages will appear as they are read.");
@@ -277,7 +310,16 @@ export function useImports() {
         setBusy(false);
         setPhase("idle");
         setProgress(0);
+        setStage(null);
         setPendingName(null);
+      }
+      // The picker copied the export into the app cache; remove that copy so
+      // repeated attempts don't fill the cache with hundreds of megabytes.
+      try {
+        const picked = new File(asset.uri);
+        if (picked.exists) picked.delete();
+      } catch {
+        // Content URIs and already-deleted picks are fine to ignore.
       }
     }
   }, [busy, refresh]);
@@ -314,6 +356,7 @@ export function useImports() {
     busy,
     phase,
     progress,
+    stage,
     pendingName,
     refresh,
     pickAndImport,
