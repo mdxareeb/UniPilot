@@ -20,14 +20,17 @@ export type PersonListItem = {
   name: string;
   messageCount: number;
   materialCount: number;
-  lastMessageAt: string;
+  /** Null for an admin/member who has not posted in a captured chat yet. */
+  lastMessageAt: string | null;
   groups: string[];
   liveCount: number;
   importCount: number;
+  /** True when the person is an admin of at least one active group. */
+  isAdmin: boolean;
 };
 
 export type PersonProfile = PersonListItem & {
-  firstMessageAt: string;
+  firstMessageAt: string | null;
 };
 
 export type PersonMedia = {
@@ -111,26 +114,24 @@ function asGroups(value: unknown): string[] {
 export function personRowToItem(row: unknown): PersonListItem | null {
   if (!isRecord(row)) return null;
   const key = asString(row.person_key);
-  const lastMessageAt = asString(row.last_message_at);
-  if (key === null || lastMessageAt === null) return null;
+  if (key === null) return null;
   return {
     key,
     name: asString(row.display_name) ?? key,
     messageCount: asNumber(row.message_count),
     materialCount: asNumber(row.material_count),
-    lastMessageAt,
+    lastMessageAt: asString(row.last_message_at),
     groups: asGroups(row.groups),
     liveCount: asNumber(row.live_count),
     importCount: asNumber(row.import_count),
+    isAdmin: row.is_admin === true,
   };
 }
 
 export function personProfileRowToProfile(row: unknown): PersonProfile | null {
   const item = personRowToItem(row);
   if (item === null || !isRecord(row)) return null;
-  const firstMessageAt = asString(row.first_message_at);
-  if (firstMessageAt === null) return null;
-  return { ...item, firstMessageAt };
+  return { ...item, firstMessageAt: asString(row.first_message_at) };
 }
 
 function asMedia(value: unknown): PersonMedia[] {

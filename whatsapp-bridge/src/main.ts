@@ -52,6 +52,38 @@ async function main(): Promise<void> {
         onOpen: async (userId, sock) => {
           const discovery = await discoverGroups(userId, sock, store, logger);
           ingestor.setSenderDirectory(userId, discovery.directory);
+
+          // Persist ONLY admins of groups the owner switched on. This is what
+          // lets the People screen recommend a group admin before they post.
+          try {
+            const active = await store.listActiveGroups(userId);
+            const byGroup = new Map<
+              string,
+              Array<{ displayName: string; senderKey: string | null }>
+            >();
+            for (const admin of discovery.admins) {
+              if (!active.has(admin.groupJid)) continue;
+              const list = byGroup.get(admin.groupJid) ?? [];
+              // Group metadata no longer carries names; the database fills
+              // display_name from the admin's first named message.
+              list.push({ displayName: null, senderKey: admin.senderKey });
+              byGroup.set(admin.groupJid, list);
+            }
+            logger.info(
+              {
+                discovered: discovery.admins.length,
+                activeGroups: active.size,
+                targets: byGroup.size,
+              },
+              "group admin sync",
+            );
+            for (const [groupJid, admins] of byGroup) {
+              await store.syncGroupAdmins(userId, groupJid, admins);
+            }
+          } catch (error) {
+            // A roster failure must not break the WhatsApp link.
+            logger.warn(safeError(error), "group admin sync failed");
+          }
         },
         // Recent history delivered at link time and live messages share one
         // path: only groups the owner switched on are ever stored.

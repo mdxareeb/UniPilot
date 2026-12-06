@@ -9,7 +9,8 @@ import { Input } from "@/components/ui/Input";
 import { getWorkspaceAccess } from "@/lib/onboarding/gate";
 import { searchPeople } from "@/lib/data/whatsappPeople";
 
-function shortDate(iso: string): string {
+function shortDate(iso: string | null): string {
+  if (iso === null) return "";
   const date = new Date(iso);
   return Number.isNaN(date.getTime())
     ? ""
@@ -139,6 +140,7 @@ export default async function WhatsAppPeoplePage({
                     </span>
                   </div>
                   <p className="font-mono text-label-caps text-muted-foreground">
+                    {person.isAdmin ? "Admin · " : ""}
                     {person.messageCount} message
                     {person.messageCount === 1 ? "" : "s"}
                     {person.materialCount > 0

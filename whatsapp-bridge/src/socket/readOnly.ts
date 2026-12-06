@@ -61,6 +61,8 @@ export interface GroupParticipantInfo {
   lid?: string;
   /** Phone JID (`...@s.whatsapp.net`) when WhatsApp exposes it separately. */
   phoneNumber?: string;
+  /** Group role; `admin` and `superadmin` are recommended as people. */
+  admin?: "admin" | "superadmin" | null;
   /** The contact's saved name, when the account has one. */
   name?: string;
   /** The sender's own push name, when the saved name is absent. */

@@ -333,4 +333,19 @@ export class SupabaseSessionStore implements SessionStore {
     if (error) throw new StoreError("listActiveGroups", error.code);
     return new Set((data ?? []).map((row) => row.group_jid as string));
   }
+
+  async syncGroupAdmins(
+    userId: string,
+    groupJid: string,
+    admins: Array<{ displayName: string | null; senderKey: string }>,
+  ): Promise<void> {
+    await this.rpc<null>("syncGroupAdmins", "sync_whatsapp_group_admins", {
+      p_user_id: userId,
+      p_group_jid: groupJid,
+      p_admins: admins.map((admin) => ({
+        display_name: admin.displayName,
+        sender_key: admin.senderKey,
+      })),
+    });
+  }
 }

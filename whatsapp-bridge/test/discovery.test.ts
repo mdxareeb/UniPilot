@@ -94,13 +94,19 @@ describe("group discovery", () => {
         id: "1@g.us",
         subject: "CS301",
         participants: [
-          { id: "111@s.whatsapp.net", lid: "222@lid", name: "Alice Smith" },
+          {
+            id: "111@s.whatsapp.net",
+            lid: "222@lid",
+            name: "Alice Smith",
+            admin: "admin",
+          },
           {
             id: "666@lid",
             phoneNumber: "777@s.whatsapp.net",
             notify: "Carol",
+            admin: "superadmin",
           },
-          { id: "333@s.whatsapp.net", notify: "Bob" },
+          { id: "333@s.whatsapp.net", notify: "Bob", admin: null },
           { id: "444@s.whatsapp.net", verifiedName: "Prof Rao" },
           { id: "555@s.whatsapp.net" },
         ],
@@ -120,6 +126,17 @@ describe("group discovery", () => {
     assert.equal(names.get("333@s.whatsapp.net"), "Bob");
     assert.equal(names.get("444@s.whatsapp.net"), "Prof Rao");
     assert.equal(names.has("555@s.whatsapp.net"), false);
+
+    // Admins become suggestions as one-way identities; names arrive from
+    // their own messages (group metadata no longer carries them).
+    assert.equal(discovery.admins.length, 2);
+    assert.deepEqual(
+      discovery.admins.map((admin) => admin.groupJid),
+      ["1@g.us", "1@g.us"],
+    );
+    assert.ok(discovery.admins.every((admin) => admin.senderKey.length === 64));
+    assert.equal(JSON.stringify(discovery.admins).includes("@s.whatsapp.net"), false);
+    assert.equal(JSON.stringify(discovery.admins).includes("@lid"), false);
 
     // The persisted group row still carries only the group name.
     assert.equal(store.groups.get(`${USER}|1@g.us`)!.name, "CS301");

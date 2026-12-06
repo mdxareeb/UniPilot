@@ -18,6 +18,7 @@ const PERSON = {
   groups: ["3rd SEM ISE"],
   liveCount: 2,
   importCount: 1,
+  isAdmin: false,
 };
 
 function setup(status = 200, body: unknown = { people: [PERSON] }) {

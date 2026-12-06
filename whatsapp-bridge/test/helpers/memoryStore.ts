@@ -173,6 +173,21 @@ export class MemoryStore implements SessionStore {
     return out;
   }
 
+  adminSyncs: Array<{
+    userId: string;
+    groupJid: string;
+    admins: Array<{ displayName: string | null; senderKey: string }>;
+  }> = [];
+
+  async syncGroupAdmins(
+    userId: string,
+    groupJid: string,
+    admins: Array<{ displayName: string | null; senderKey: string }>,
+  ): Promise<void> {
+    this.calls.push("syncGroupAdmins");
+    this.adminSyncs.push({ userId, groupJid, admins });
+  }
+
   // ---- documents / storage / message outcome fakes -------------------------
   documents: Array<NewDocument & { userId: string }> = [];
   objects = new Map<string, Uint8Array>();

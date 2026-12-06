@@ -61,11 +61,44 @@ export function PersonRow({
           </View>
 
           <View style={{ flex: 1, gap: theme.spacing.xxs }}>
-            <AppText variant="bodyLg" numberOfLines={1}>
-              {person.name}
-            </AppText>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: theme.spacing.xs,
+                minWidth: 0,
+              }}
+            >
+              <AppText
+                variant="bodyLg"
+                numberOfLines={1}
+                style={{ flexShrink: 1 }}
+              >
+                {person.name}
+              </AppText>
+              {person.isAdmin ? (
+                <View
+                  style={{
+                    paddingHorizontal: theme.spacing.xs,
+                    paddingVertical: 2,
+                    borderRadius: theme.radii.pill,
+                    borderWidth: 1,
+                    borderColor: theme.colors.border,
+                    backgroundColor: theme.colors.muted,
+                  }}
+                >
+                  <AppText variant="caps" color={theme.colors.primary}>
+                    Admin
+                  </AppText>
+                </View>
+              ) : null}
+            </View>
             <AppText variant="mono" color={theme.colors.mutedForeground}>
-              {importSummary(person)}
+              {person.messageCount === 0
+                ? person.isAdmin
+                  ? "Group admin"
+                  : "In your groups"
+                : importSummary(person)}
             </AppText>
             {groups !== "" ? (
               <AppText

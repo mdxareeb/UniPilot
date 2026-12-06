@@ -81,6 +81,16 @@ export interface SessionStore {
   listActiveGroups(userId: string): Promise<Set<string>>;
 
   /**
+   * Replace one active group's admin roster. Only display names and the
+   * one-way sender_key are persisted; JIDs never leave the bridge.
+   */
+  syncGroupAdmins(
+    userId: string,
+    groupJid: string,
+    admins: Array<{ displayName: string | null; senderKey: string }>,
+  ): Promise<void>;
+
+  /**
    * Atomic, idempotent insert into `raw_messages` (the `ingest_raw_messages`
    * RPC). Returns ONLY the rows that were actually inserted: a duplicate, or a
    * row from a group that is not active, comes back as nothing. The database

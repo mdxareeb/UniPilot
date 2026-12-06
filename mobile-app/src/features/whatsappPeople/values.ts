@@ -89,12 +89,13 @@ export function validateArchiveFile(input: ArchiveFileInput): ArchiveFileCheck {
   };
 }
 
-function validDate(iso: string): Date | null {
+function validDate(iso: string | null | undefined): Date | null {
+  if (iso === null || iso === undefined || iso === "") return null;
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-export function formatPersonDate(iso: string): string {
+export function formatPersonDate(iso: string | null | undefined): string {
   const date = validDate(iso);
   if (date === null) return "";
   return new Intl.DateTimeFormat(undefined, {
@@ -103,7 +104,7 @@ export function formatPersonDate(iso: string): string {
   }).format(date);
 }
 
-export function formatMessageDay(iso: string): string {
+export function formatMessageDay(iso: string | null | undefined): string {
   const date = validDate(iso);
   if (date === null) return "";
   return new Intl.DateTimeFormat(undefined, {
@@ -113,7 +114,7 @@ export function formatMessageDay(iso: string): string {
   }).format(date);
 }
 
-export function formatMessageTime(iso: string): string {
+export function formatMessageTime(iso: string | null | undefined): string {
   const date = validDate(iso);
   if (date === null) return "";
   return new Intl.DateTimeFormat(undefined, {

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { Logger } from "pino";
 import { safeError } from "../log.ts";
 import type { GroupParticipantInfo, ReadOnlySocket } from "../socket/readOnly.ts";
@@ -18,9 +19,60 @@ export function isGroupJid(jid: string | null | undefined): jid is string {
  */
 export type SenderDirectory = Map<string, Map<string, string>>;
 
+/** One active-group admin: group + one-way identity only (no JID, no name). */
+export interface GroupAdminRow {
+  groupJid: string;
+  senderKey: string;
+}
+
 export interface GroupDiscovery {
   count: number;
   directory: SenderDirectory;
+  /** Admins of every discovered group; the caller persists active groups only. */
+  admins: GroupAdminRow[];
+}
+
+function senderKey(userId: string, participantJid: string): string {
+  return createHash("sha256")
+    .update(`${userId}|${participantJid}`)
+    .digest("hex");
+}
+
+/**
+ * Admins of every group in the discovery response, named from group metadata.
+ * JIDs are reduced to the same one-way `sender_key` as messages, so nothing
+ * identifying leaves the bridge.
+ */
+export function buildAdminRoster(
+  userId: string,
+  fetched: Record<
+    string,
+    { id: string; subject?: string; participants?: GroupParticipantInfo[] }
+  >,
+): GroupAdminRow[] {
+  const rows: GroupAdminRow[] = [];
+  const seen = new Set<string>();
+  for (const [key, meta] of Object.entries(fetched)) {
+    const groupJid = meta.id || key;
+    if (!isGroupJid(groupJid)) continue;
+    for (const participant of meta.participants ?? []) {
+      if (participant.admin !== "admin" && participant.admin !== "superadmin") {
+        continue;
+      }
+      const participantJid = [
+        participant.id,
+        participant.lid,
+        participant.phoneNumber,
+      ].find((jid) => typeof jid === "string" && jid !== "");
+      if (participantJid === undefined) continue;
+      const key = senderKey(userId, participantJid);
+      const dedupe = `${groupJid}|${key}`;
+      if (seen.has(dedupe)) continue;
+      seen.add(dedupe);
+      rows.push({ groupJid, senderKey: key });
+    }
+  }
+  return rows;
 }
 
 /**
@@ -100,7 +152,7 @@ export async function discoverGroups(
   } catch (error) {
     // A failed listing must not break the link; the next open tries again.
     logger.warn(safeError(error), "group discovery failed");
-    return { count: 0, directory: new Map() };
+    return { count: 0, directory: new Map(), admins: [] };
   }
 
   const groups: GroupInfo[] = [];
@@ -111,6 +163,11 @@ export async function discoverGroups(
   }
 
   await store.upsertGroups(userId, groups);
-  logger.info({ groups: groups.length }, "groups discovered");
-  return { count: groups.length, directory: buildSenderDirectory(fetched) };
+  const admins = buildAdminRoster(userId, fetched);
+  logger.info({ groups: groups.length, admins: admins.length }, "groups discovered");
+  return {
+    count: groups.length,
+    directory: buildSenderDirectory(fetched),
+    admins,
+  };
 }
