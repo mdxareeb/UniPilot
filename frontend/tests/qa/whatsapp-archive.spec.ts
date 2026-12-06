@@ -47,14 +47,25 @@ test.describe("WhatsApp archive file contract", () => {
         sizeBytes: WHATSAPP_ARCHIVE_MAX_BYTES + 1,
         mimeType: "application/zip",
       }),
-    ).toMatchObject({ ok: false, error: expect.stringContaining("50 MB") });
+    ).toMatchObject({ ok: false, error: expect.stringContaining("300 MB") });
     expect(
       validateArchiveFile({
         fileName: "chat.zip",
         sizeBytes: 1,
         mimeType: "text/plain",
       }).ok,
-    ).toBe(false);
+    ).toBe(true);
+    expect(
+      validateArchiveFile({
+        fileName: "WhatsApp Chat with Class.zip",
+        sizeBytes: 1024,
+        mimeType: "application/x-zip",
+      }),
+    ).toMatchObject({
+      ok: true,
+      extension: "zip",
+      mimeType: "application/zip",
+    });
   });
 
   test("labels the import from the export file name", () => {

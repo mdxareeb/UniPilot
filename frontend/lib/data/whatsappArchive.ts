@@ -8,9 +8,9 @@
  * and the job queue have no client write policy). Reads run through the
  * caller's own client, so owner RLS applies exactly as on the web.
  *
- * The hosted Storage project caps any object at 50 MiB; a larger export is
- * rejected before a run row exists. A zip above that limit needs the on-device
- * extraction follow-up, not a larger upload here.
+ * Storage caps each object at 50 MiB on the Free plan, so exports larger than
+ * that are uploaded in ≤45 MiB parts (`${storage_path}.partNNN`) and joined by
+ * the worker. `part_count` records the layout; 0 is a legacy single object.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
@@ -21,6 +21,8 @@ import {
   WHATSAPP_ARCHIVE_ACTIVE_LIMIT,
   WHATSAPP_ARCHIVE_DAILY_LIMIT,
   WHATSAPP_ARCHIVE_MAX_BYTES,
+  archivePartCount,
+  archivePartPath,
   validateArchiveFile,
   type ArchiveFileInput,
   type ArchiveImportItem,
@@ -31,7 +33,11 @@ export {
   WHATSAPP_ARCHIVE_ACTIVE_LIMIT,
   WHATSAPP_ARCHIVE_DAILY_LIMIT,
   WHATSAPP_ARCHIVE_MAX_BYTES,
+  WHATSAPP_ARCHIVE_PART_BYTES,
+  WHATSAPP_ARCHIVE_MAX_PARTS,
   archiveLabelFromFileName,
+  archivePartCount,
+  archivePartPath,
   validateArchiveFile,
   type ArchiveFileCheck,
   type ArchiveFileInput,
@@ -45,6 +51,7 @@ export type ReserveArchiveResult =
       runId: string;
       uploadPath: string;
       maxBytes: number;
+      partCount: number;
       label: string;
     }
   | { status: "active" }
@@ -91,12 +98,14 @@ export async function reserveArchiveImport(
 
   const runId = crypto.randomUUID();
   const uploadPath = `${userId}/${runId}/import.${check.extension}`;
+  const partCount = archivePartCount(input.sizeBytes);
   const { error } = await service.from("integration_runs").insert({
     id: runId,
     user_id: userId,
     mode: "archive",
     status: "queued",
     storage_path: uploadPath,
+    part_count: partCount,
     archive_label: check.label,
     media_count: 0,
   });
@@ -107,6 +116,7 @@ export async function reserveArchiveImport(
     runId,
     uploadPath,
     maxBytes: WHATSAPP_ARCHIVE_MAX_BYTES,
+    partCount,
     label: check.label,
   };
 }
@@ -115,6 +125,22 @@ export type FinalizeArchiveResult =
   | { status: "ok" }
   | { status: "not-found" }
   | { status: "rejected" };
+
+/** Remove the logical object and every part, ignoring missing keys. */
+async function removeArchiveObjects(
+  service: SupabaseClient<Database>,
+  path: string,
+  partCount: number,
+): Promise<void> {
+  const paths = new Set<string>([path]);
+  for (let part = 1; part <= partCount; part += 1) {
+    paths.add(archivePartPath(path, part));
+  }
+  await service.storage
+    .from(WHATSAPP_EXPORT_BUCKET)
+    .remove([...paths])
+    .catch(() => undefined);
+}
 
 /**
  * Verify the uploaded object, then enqueue the `whatsapp.sync` job. Finalize is
@@ -128,7 +154,7 @@ export async function finalizeArchiveImport(
   const service = createServiceClient();
   const run = await service
     .from("integration_runs")
-    .select("id, storage_path, status")
+    .select("id, storage_path, status, part_count")
     .eq("id", runId)
     .eq("user_id", userId)
     .eq("mode", "archive")
@@ -137,13 +163,40 @@ export async function finalizeArchiveImport(
   if (run.data.status !== "queued") return { status: "ok" };
 
   const path = run.data.storage_path;
-  const info = await service.storage.from(WHATSAPP_EXPORT_BUCKET).info(path);
-  const size = info.data?.size ?? 0;
-  if (info.error || size <= 0 || size > WHATSAPP_ARCHIVE_MAX_BYTES) {
-    await service.storage
+  const partCount = run.data.part_count ?? 0;
+
+  let valid = false;
+  if (partCount > 0) {
+    const folder = path.slice(0, Math.max(0, path.lastIndexOf("/")));
+    const listed = await service.storage
       .from(WHATSAPP_EXPORT_BUCKET)
-      .remove([path])
-      .catch(() => undefined);
+      .list(folder, { limit: 100 });
+    const byName = new Map(
+      (listed.data ?? []).map((entry) => [entry.name, entry] as const),
+    );
+    let total = 0;
+    let found = 0;
+    for (let part = 1; part <= partCount; part += 1) {
+      const name = archivePartPath(path, part).split("/").pop() ?? "";
+      const entry = byName.get(name);
+      if (!entry) continue;
+      found += 1;
+      total += Number(entry.metadata?.size ?? 0);
+    }
+    valid =
+      !listed.error &&
+      found === partCount &&
+      total > 0 &&
+      total <= WHATSAPP_ARCHIVE_MAX_BYTES;
+  } else {
+    // Legacy single-object run.
+    const info = await service.storage.from(WHATSAPP_EXPORT_BUCKET).info(path);
+    const size = info.data?.size ?? 0;
+    valid = !info.error && size > 0 && size <= WHATSAPP_ARCHIVE_MAX_BYTES;
+  }
+
+  if (!valid) {
+    await removeArchiveObjects(service, path, partCount);
     await service
       .from("integration_runs")
       .delete()
@@ -263,7 +316,7 @@ export async function deleteArchiveImport(
   const service = createServiceClient();
   const run = await service
     .from("integration_runs")
-    .select("id, storage_path")
+    .select("id, storage_path, part_count")
     .eq("id", runId)
     .eq("user_id", userId)
     .eq("mode", "archive")
@@ -271,10 +324,11 @@ export async function deleteArchiveImport(
   if (run.error || !run.data) return { status: "not-found" };
 
   if (run.data.storage_path) {
-    await service.storage
-      .from(WHATSAPP_EXPORT_BUCKET)
-      .remove([run.data.storage_path])
-      .catch(() => undefined);
+    await removeArchiveObjects(
+      service,
+      run.data.storage_path,
+      run.data.part_count ?? 0,
+    );
   }
 
   const { error } = await service

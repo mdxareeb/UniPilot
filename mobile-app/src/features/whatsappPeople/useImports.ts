@@ -1,4 +1,5 @@
 import * as DocumentPicker from "expo-document-picker";
+import { File, Paths } from "expo-file-system";
 import * as FileSystem from "expo-file-system/legacy";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
@@ -10,6 +11,8 @@ import type { ArchiveImportItem } from "./types";
 import {
   ARCHIVE_UPLOAD_FAILED,
   ARCHIVE_INVALID_FILE,
+  WHATSAPP_ARCHIVE_PART_BYTES,
+  archivePartPath,
   validateArchiveFile,
 } from "./values";
 
@@ -73,6 +76,54 @@ async function uploadArchiveFile(options: {
   }
   if (result.status < 200 || result.status >= 300) {
     throw new WhatsAppApiError("server", ARCHIVE_UPLOAD_FAILED);
+  }
+}
+
+/**
+ * Split the export into <50 MiB cache files and upload each to
+ * `${uploadPath}.partNNN`. Storage caps every object at 50 MiB on the Free
+ * plan, so this is what lets a 130 MB export through; the worker joins the
+ * parts in memory before parsing.
+ */
+async function uploadArchiveParts(options: {
+  uri: string;
+  totalBytes: number;
+  uploadPath: string;
+  partCount: number;
+  mimeType: string;
+  onProgress: (percent: number) => void;
+}): Promise<void> {
+  const source = new File(options.uri);
+  for (let index = 0; index < options.partCount; index += 1) {
+    const start = index * WHATSAPP_ARCHIVE_PART_BYTES;
+    const end = Math.min(
+      options.totalBytes,
+      start + WHATSAPP_ARCHIVE_PART_BYTES,
+    );
+    const part = new File(
+      Paths.cache,
+      `unipilot-import-${Date.now()}-${index}.part`,
+    );
+    try {
+      const buffer = await source.slice(start, end).arrayBuffer();
+      part.create({ overwrite: true });
+      part.write(new Uint8Array(buffer));
+      await uploadArchiveFile({
+        uri: part.uri,
+        uploadPath: archivePartPath(options.uploadPath, index + 1),
+        mimeType: options.mimeType,
+        onProgress: (percent) =>
+          options.onProgress(
+            Math.round(((index + percent / 100) / options.partCount) * 100),
+          ),
+      });
+    } finally {
+      try {
+        part.delete();
+      } catch {
+        // Best-effort cache cleanup.
+      }
+    }
   }
 }
 
@@ -195,9 +246,11 @@ export function useImports() {
         mimeType: asset.mimeType ?? null,
       });
       runId = reserved.runId;
-      await uploadArchiveFile({
+      await uploadArchiveParts({
         uri: asset.uri,
+        totalBytes: size,
         uploadPath: reserved.uploadPath,
+        partCount: reserved.partCount,
         mimeType: check.mimeType,
         onProgress: (percent) => {
           if (mounted.current) setProgress(percent);

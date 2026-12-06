@@ -964,6 +964,7 @@ export type Database = {
           media_count: number
           message_count: number
           mode: string
+          part_count: number
           review_mode: string
           started_at: string | null
           status: string
@@ -983,6 +984,7 @@ export type Database = {
           media_count?: number
           message_count?: number
           mode: string
+          part_count?: number
           review_mode?: string
           started_at?: string | null
           status?: string
@@ -1002,6 +1004,7 @@ export type Database = {
           media_count?: number
           message_count?: number
           mode?: string
+          part_count?: number
           review_mode?: string
           started_at?: string | null
           status?: string

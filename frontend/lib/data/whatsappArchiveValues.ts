@@ -9,16 +9,27 @@ import {
 } from "./integrationErrors";
 
 /** 50 MiB — the hosted project's global Storage limit, mirrored by the bucket. */
-export const WHATSAPP_ARCHIVE_MAX_BYTES = 50 * 1024 * 1024;
+export const WHATSAPP_ARCHIVE_MAX_BYTES = 300 * 1024 * 1024;
+export const WHATSAPP_ARCHIVE_PART_BYTES = 45 * 1024 * 1024;
+export const WHATSAPP_ARCHIVE_MAX_PARTS = 8;
 export const WHATSAPP_ARCHIVE_ACTIVE_LIMIT = 1;
 export const WHATSAPP_ARCHIVE_DAILY_LIMIT = 10;
 
-const ZIP_MIMES = new Set([
-  "application/zip",
-  "application/x-zip-compressed",
-  "application/octet-stream",
-]);
-const TEXT_MIMES = new Set(["text/plain", "application/octet-stream"]);
+/** Number of `${uploadPath}.partNNN` objects for an export of `sizeBytes`. */
+export function archivePartCount(sizeBytes: number): number {
+  return Math.max(
+    1,
+    Math.min(
+      WHATSAPP_ARCHIVE_MAX_PARTS,
+      Math.ceil(sizeBytes / WHATSAPP_ARCHIVE_PART_BYTES),
+    ),
+  );
+}
+
+/** The storage key of one part (1-based, zero-padded to three digits). */
+export function archivePartPath(uploadPath: string, part: number): string {
+  return `${uploadPath}.part${String(part).padStart(3, "0")}`;
+}
 
 export type ArchiveImportStatus = "queued" | "running" | "succeeded" | "failed";
 
@@ -61,12 +72,9 @@ export function validateArchiveFile(input: ArchiveFileInput): ArchiveFileCheck {
   if (input.sizeBytes > WHATSAPP_ARCHIVE_MAX_BYTES) {
     return { ok: false, error: WHATSAPP_ARCHIVE_TOO_LARGE_ERROR };
   }
-
-  const declared = (input.mimeType ?? "").trim().toLowerCase();
-  const accepted = extension === "zip" ? ZIP_MIMES : TEXT_MIMES;
-  if (declared !== "" && !accepted.has(declared)) {
-    return { ok: false, error: WHATSAPP_ARCHIVE_INVALID_FILE_ERROR };
-  }
+  // The extension is authoritative. Phone providers report zips with several
+  // MIME values (and sometimes a generic one); rejecting on that guess dropped
+  // valid exports. The worker validates the actual zip/text contents.
 
   return {
     ok: true,

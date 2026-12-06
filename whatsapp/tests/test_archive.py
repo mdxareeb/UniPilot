@@ -45,6 +45,13 @@ def test_reads_chat_text_and_supported_attachments():
     assert chat.attachments["00000043-photo.jpg"].mime_type == "image/jpeg"
 
 
+def test_accepts_a_zip_without_media():
+    data = make_zip({"_chat.txt": b"[06/09/2026, 20:15:22] Priya: hello from a media-free export\n"})
+    chat = read_archive(data)
+    assert "hello from a media-free export" in chat.chat_text
+    assert chat.attachments == {}
+
+
 def test_rejects_a_zip_without_a_chat_text():
     data = make_zip({"notes.pdf": PDF})
     with pytest.raises(ArchiveError, match="doesn't contain a WhatsApp chat export"):
@@ -123,3 +130,4 @@ def test_decodes_a_utf16_chat():
 def test_rejects_a_non_zip_payload():
     with pytest.raises(ArchiveError, match="valid WhatsApp export zip"):
         read_archive(b"not a zip")
+

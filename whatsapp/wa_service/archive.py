@@ -5,9 +5,9 @@ and read into bounded buffers, and only the chat text plus the document/image
 types the `documents` bucket accepts are kept. Videos, audio, stickers and
 other files are skipped without being buffered.
 
-Limits (the hosted Storage object itself is capped at 50 MiB):
-  * 50 MiB archive
-  * 500 MiB total uncompressed
+Limits (large uploads arrive as <50 MiB parts and are joined first):
+  * 300 MiB archive
+  * 1 GiB total uncompressed
   * 2,000 entries
   * 25 MiB per supported attachment
   * 25 MiB chat text
@@ -22,8 +22,8 @@ from pathlib import Path, PurePosixPath
 
 from .reader import media_type_of
 
-MAX_ARCHIVE_BYTES = 50 * 1024 * 1024
-MAX_UNCOMPRESSED_BYTES = 500 * 1024 * 1024
+MAX_ARCHIVE_BYTES = 300 * 1024 * 1024
+MAX_UNCOMPRESSED_BYTES = 1024 * 1024 * 1024
 MAX_ENTRIES = 2_000
 MAX_MEDIA_BYTES = 25 * 1024 * 1024
 MAX_CHAT_BYTES = 25 * 1024 * 1024
@@ -99,7 +99,7 @@ def _check_ratio(info: zipfile.ZipInfo) -> None:
 def read_archive(data: bytes) -> ArchiveChat:
     """Read a WhatsApp export zip into bounded chat text + attachments."""
     if len(data) > MAX_ARCHIVE_BYTES:
-        raise ArchiveError("This export is larger than the 50 MB import limit.")
+        raise ArchiveError("This export is larger than the 300 MB import limit.")
 
     try:
         archive = zipfile.ZipFile(io.BytesIO(data))

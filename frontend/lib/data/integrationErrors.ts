@@ -74,9 +74,9 @@ export const WHATSAPP_GROUPS_CAPTURE_NOTE =
  * row exists.
  */
 export const WHATSAPP_ARCHIVE_INVALID_FILE_ERROR =
-  "Choose a WhatsApp chat export: a .zip with media or a .txt, up to 50 MB.";
+  "Choose a WhatsApp chat export: a .zip or .txt, up to 300 MB.";
 export const WHATSAPP_ARCHIVE_TOO_LARGE_ERROR =
-  "That export is larger than the 50 MB import limit. Export without media, or use a smaller chat.";
+  "That export is larger than the 300 MB import limit. Export without media, or use a smaller chat.";
 export const WHATSAPP_ARCHIVE_ACTIVE_ERROR =
   "A chat import is already running. Wait for it to finish.";
 export const WHATSAPP_ARCHIVE_RATE_ERROR =

@@ -69,7 +69,8 @@ describe("people api", () => {
     const reserved = {
       runId: "11111111-1111-4111-8111-111111111111",
       uploadPath: "user/run/import.zip",
-      maxBytes: 52428800,
+      maxBytes: 314572800,
+      partCount: 1,
       label: "Class",
     };
     const { api, calls } = setup(201, reserved);

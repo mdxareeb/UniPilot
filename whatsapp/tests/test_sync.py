@@ -1130,3 +1130,24 @@ def test_run_archive_caps_messages(monkeypatch):
     assert len([row for row in client.message_rows if row["run_id"] == run["id"]]) == 1
     run_patch = next(p for p in client.patches if p[0] == "integration_runs")
     assert "capped" in (run_patch[2]["error"] or "").lower()
+
+
+def test_download_archive_bytes_joins_parts():
+    client = FakeClient()
+    path = "user/run/import.zip"
+    client.downloads[("whatsapp-exports", f"{path}.part001")] = b"abc"
+    client.downloads[("whatsapp-exports", f"{path}.part002")] = b"defg"
+
+    assert sync.download_archive_bytes(
+        client, {"storage_path": path, "part_count": 2}
+    ) == b"abcdefg"
+
+
+def test_download_archive_bytes_keeps_legacy_single_object():
+    client = FakeClient()
+    path = "user/run/import.txt"
+    client.downloads[("whatsapp-exports", path)] = b"hello"
+
+    assert sync.download_archive_bytes(
+        client, {"storage_path": path, "part_count": 0}
+    ) == b"hello"

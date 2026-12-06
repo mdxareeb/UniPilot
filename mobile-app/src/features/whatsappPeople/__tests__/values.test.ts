@@ -2,7 +2,11 @@ import {
   ARCHIVE_INVALID_FILE,
   ARCHIVE_TOO_LARGE,
   WHATSAPP_ARCHIVE_MAX_BYTES,
+  WHATSAPP_ARCHIVE_MAX_PARTS,
+  WHATSAPP_ARCHIVE_PART_BYTES,
   archiveLabelFromFileName,
+  archivePartCount,
+  archivePartPath,
   formatByteSize,
   importStatusLabel,
   importSummary,
@@ -61,7 +65,28 @@ describe("whatsapp people values", () => {
         sizeBytes: 1,
         mimeType: "text/plain",
       }).ok,
-    ).toBe(false);
+    ).toBe(true);
+    expect(
+      validateArchiveFile({
+        fileName: "WhatsApp Chat with Class.zip",
+        sizeBytes: 1024,
+        mimeType: "application/x-zip",
+      }),
+    ).toMatchObject({ ok: true, extension: "zip", mimeType: "application/zip" });
+  });
+
+  test("splits large exports into part keys", () => {
+    expect(archivePartCount(1024)).toBe(1);
+    expect(archivePartCount(WHATSAPP_ARCHIVE_PART_BYTES)).toBe(1);
+    expect(archivePartCount(WHATSAPP_ARCHIVE_PART_BYTES + 1)).toBe(2);
+    expect(archivePartCount(WHATSAPP_ARCHIVE_MAX_BYTES)).toBe(7);
+    expect(WHATSAPP_ARCHIVE_MAX_PARTS).toBeGreaterThanOrEqual(7);
+    expect(archivePartPath("user/run/import.zip", 1)).toBe(
+      "user/run/import.zip.part001",
+    );
+    expect(archivePartPath("user/run/import.zip", 12)).toBe(
+      "user/run/import.zip.part012",
+    );
   });
 
   test("labels and formats imports", () => {

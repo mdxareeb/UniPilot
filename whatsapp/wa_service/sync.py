@@ -38,6 +38,22 @@ ARCHIVE_BUCKET = "whatsapp-exports"
 DOCUMENTS_BUCKET = "documents"
 
 
+def _archive_part_path(path: str, part: int) -> str:
+    return f"{path}.part{part:03d}"
+
+
+def download_archive_bytes(client, run: dict) -> bytes:
+    """Join a chunked upload back into one export; legacy runs have one object."""
+    path = run["storage_path"]
+    part_count = int(run.get("part_count") or 0)
+    if part_count <= 0:
+        return client.download_object(ARCHIVE_BUCKET, path)
+    return b"".join(
+        client.download_object(ARCHIVE_BUCKET, _archive_part_path(path, part))
+        for part in range(1, part_count + 1)
+    )
+
+
 def download_export(settings: Settings, client, run: dict) -> str:
     data = client.download_object("whatsapp-exports", run["storage_path"])
     try:
@@ -196,7 +212,7 @@ def run_archive(settings: Settings, client, run: dict) -> dict:
     the input; the parsed messages and attachments are the archive.
     """
     try:
-        data = client.download_object(ARCHIVE_BUCKET, run["storage_path"])
+        data = download_archive_bytes(client, run)
         if not data:
             raise ServiceError("The export object is empty.", retryable=False)
 

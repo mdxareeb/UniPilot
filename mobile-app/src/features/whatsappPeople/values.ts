@@ -4,12 +4,30 @@
  * them directly.
  */
 
-export const WHATSAPP_ARCHIVE_MAX_BYTES = 50 * 1024 * 1024;
+export const WHATSAPP_ARCHIVE_MAX_BYTES = 300 * 1024 * 1024;
+export const WHATSAPP_ARCHIVE_PART_BYTES = 45 * 1024 * 1024;
+export const WHATSAPP_ARCHIVE_MAX_PARTS = 8;
 
 export const ARCHIVE_INVALID_FILE =
-  "Choose a WhatsApp chat export: a .zip with media or a .txt, up to 50 MB.";
+  "Choose a WhatsApp chat export: a .zip or .txt, up to 300 MB.";
 export const ARCHIVE_TOO_LARGE =
-  "That export is larger than the 50 MB import limit. Export without media, or use a smaller chat.";
+  "That export is larger than the 300 MB import limit. Export without media, or use a smaller chat.";
+
+/** Number of `${uploadPath}.partNNN` objects for an export of `sizeBytes`. */
+export function archivePartCount(sizeBytes: number): number {
+  return Math.max(
+    1,
+    Math.min(
+      WHATSAPP_ARCHIVE_MAX_PARTS,
+      Math.ceil(sizeBytes / WHATSAPP_ARCHIVE_PART_BYTES),
+    ),
+  );
+}
+
+/** The storage key of one part (1-based, zero-padded to three digits). */
+export function archivePartPath(uploadPath: string, part: number): string {
+  return `${uploadPath}.part${String(part).padStart(3, "0")}`;
+}
 export const ARCHIVE_ACTIVE =
   "A chat import is already running. Wait for it to finish.";
 export const ARCHIVE_RATE =
@@ -26,13 +44,6 @@ export type ArchiveFileInput = {
 export type ArchiveFileCheck =
   | { ok: true; extension: "zip" | "txt"; mimeType: string; label: string }
   | { ok: false; error: string };
-
-const ZIP_MIMES = new Set([
-  "application/zip",
-  "application/x-zip-compressed",
-  "application/octet-stream",
-]);
-const TEXT_MIMES = new Set(["text/plain", "application/octet-stream"]);
 
 /** Mirrors the SQL/TS normalization contract (lower, collapse, max 100). */
 export function whatsappPersonKey(name: string): string {
@@ -66,11 +77,10 @@ export function validateArchiveFile(input: ArchiveFileInput): ArchiveFileCheck {
   if (input.sizeBytes > WHATSAPP_ARCHIVE_MAX_BYTES) {
     return { ok: false, error: ARCHIVE_TOO_LARGE };
   }
-  const declared = (input.mimeType ?? "").trim().toLowerCase();
-  const accepted = extension === "zip" ? ZIP_MIMES : TEXT_MIMES;
-  if (declared !== "" && !accepted.has(declared)) {
-    return { ok: false, error: ARCHIVE_INVALID_FILE };
-  }
+  // The extension is authoritative: Android/iOS providers report zips as
+  // application/zip, x-zip-compressed, octet-stream or sometimes something
+  // arbitrary. The worker validates the real contents; a MIME guess here only
+  // rejected valid exports.
   return {
     ok: true,
     extension,

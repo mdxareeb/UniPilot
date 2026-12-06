@@ -58,6 +58,7 @@ function runRow(overrides: Partial<WhatsAppRunRow> = {}): WhatsAppRunRow {
     id: RUN_ID,
     user_id: USER_ID,
     mode: "export",
+    part_count: 0,
     review_mode: "manual",
     status: "succeeded",
     storage_path: `${USER_ID}/${RUN_ID}/export.txt`,

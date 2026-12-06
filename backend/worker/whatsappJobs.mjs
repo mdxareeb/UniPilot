@@ -159,7 +159,7 @@ export function spawnWhatsApp(
 async function loadRun(ctx, runId) {
   const { data, error } = await ctx.client
     .from("integration_runs")
-    .select("id, user_id, mode, storage_path, status")
+    .select("id, user_id, mode, storage_path, status, part_count")
     .eq("id", runId)
     .maybeSingle();
   if (error || !data) {
@@ -172,8 +172,12 @@ async function loadRun(ctx, runId) {
 
 async function cleanupExportObject(ctx, run) {
   if (!run?.storage_path) return;
+  const paths = [run.storage_path];
+  for (let part = 1; part <= (run.part_count ?? 0); part += 1) {
+    paths.push(`${run.storage_path}.part${String(part).padStart(3, "0")}`);
+  }
   try {
-    await ctx.client.storage.from(EXPORT_BUCKET).remove([run.storage_path]);
+    await ctx.client.storage.from(EXPORT_BUCKET).remove(paths);
   } catch {
     // Best-effort privacy cleanup; the run already settled.
   }

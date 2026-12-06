@@ -64,7 +64,7 @@ export function ImportChatCard({ state }: { state: ImportsState }) {
         <AppText variant="headlineMd">Import a chat</AppText>
         <AppText variant="bodyMd" color={theme.colors.mutedForeground}>
           Add a WhatsApp export to search older messages and materials. Use the
-          .zip with media, or a .txt without media. The limit is 50 MB.
+          .zip (with or without media) or the .txt. The limit is 300 MB.
         </AppText>
       </View>
 

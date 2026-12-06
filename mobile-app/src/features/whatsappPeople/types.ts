@@ -84,6 +84,7 @@ export type ReserveImport = {
   runId: string;
   uploadPath: string;
   maxBytes: number;
+  partCount: number;
   label: string;
 };
 
@@ -282,11 +283,21 @@ export function parseReserve(value: unknown): ReserveImport | null {
   const runId = str(value.runId);
   const uploadPath = str(value.uploadPath);
   const maxBytes = typeof value.maxBytes === "number" ? value.maxBytes : null;
+  const partCount =
+    typeof value.partCount === "number" && value.partCount > 0
+      ? value.partCount
+      : null;
   const label = str(value.label);
-  if (runId === null || uploadPath === null || maxBytes === null || label === null) {
+  if (
+    runId === null ||
+    uploadPath === null ||
+    maxBytes === null ||
+    partCount === null ||
+    label === null
+  ) {
     return null;
   }
-  return { runId, uploadPath, maxBytes, label };
+  return { runId, uploadPath, maxBytes, partCount, label };
 }
 
 export function parseSummaryStatus(value: unknown): PersonSummaryStatus | null {

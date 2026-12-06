@@ -100,6 +100,7 @@ export async function POST(request: Request): Promise<Response> {
         runId: result.runId,
         uploadPath: result.uploadPath,
         maxBytes: result.maxBytes,
+        partCount: result.partCount,
         label: result.label,
       },
       201,
