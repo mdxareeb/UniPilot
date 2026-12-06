@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronUp, User, Wand2 } from "lucide-react";
+import { ChevronUp, Settings, User, Wand2 } from "lucide-react";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { MotionPopover } from "@/components/motion/MotionPopover";
 import { ButtonLink } from "@/components/ui/ButtonLink";
@@ -182,6 +182,14 @@ export function ProfileMenu({ viewer }: { viewer: SessionViewer }) {
             {/* The row's styling is the rail's own: the same padding, type and
                 hover as a nav row, because this is navigation and should read
                 as such. `ring-offset-card` against the panel's surface. */}
+            <Link
+              href="/settings"
+              onClick={() => setOpenedFor(null)}
+              className="flex min-w-0 items-center gap-2.5 rounded-base px-2.5 py-2 text-label-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+            >
+              <Settings aria-hidden="true" className="size-4 shrink-0" />
+              <span className="min-w-0 truncate">Profile & settings</span>
+            </Link>
             <Link
               href="/onboarding"
               onClick={() => setOpenedFor(null)}

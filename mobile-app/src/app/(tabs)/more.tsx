@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import {
+  KeyRound,
   LogOut,
   Palette,
   Pencil,
@@ -19,6 +20,7 @@ import { Notice } from "@/components/Notice";
 import { PageHeading } from "@/components/PageHeading";
 import { Screen } from "@/components/Screen";
 import { AccordionSection } from "@/components/ui/AccordionSection";
+import { AiProviderSection } from "@/features/aiProvider/AiProviderSection";
 import { AppButton } from "@/components/ui/AppButton";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Card } from "@/components/ui/Card";
@@ -349,6 +351,16 @@ export default function MoreScreen() {
 
       <MotionEnter index={3}>
         <AccordionSection
+          title="AI provider (BYOK)"
+          subtitle="Use your own API key for Ask AI"
+          icon={<KeyRound size={18} color={theme.colors.foreground} />}
+        >
+          <AiProviderSection />
+        </AccordionSection>
+      </MotionEnter>
+
+      <MotionEnter index={4}>
+        <AccordionSection
           title="Appearance & app preferences"
           subtitle="Theme, Ask AI and review behaviour"
           icon={<Palette size={18} color={theme.colors.foreground} />}
@@ -403,7 +415,7 @@ export default function MoreScreen() {
         </AccordionSection>
       </MotionEnter>
 
-      <MotionEnter index={4}>
+      <MotionEnter index={5}>
         <AccordionSection
           title="Connected accounts & sync"
           subtitle="WhatsApp, Google Calendar, your desk and reserved providers"
@@ -418,7 +430,7 @@ export default function MoreScreen() {
         </AccordionSection>
       </MotionEnter>
 
-      <MotionEnter index={5}>
+      <MotionEnter index={6}>
         <AccordionSection
           title="Account, diagnostics & support"
           subtitle="Health, retention, version and sign out"
@@ -491,7 +503,7 @@ export default function MoreScreen() {
         </AccordionSection>
       </MotionEnter>
 
-      <MotionEnter index={6}>
+      <MotionEnter index={7}>
         <AppText
           variant="caps"
           color={theme.colors.mutedForeground}
@@ -602,3 +614,4 @@ export default function MoreScreen() {
     </Screen>
   );
 }
+

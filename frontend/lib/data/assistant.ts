@@ -100,39 +100,53 @@ function parseContent(value: unknown): string | null {
   return trimmed;
 }
 
+/** 26.10 — the per-minute abuse guard, shared by built-in and BYOK turns. */
+export async function checkAssistantRateLimit(
+  userId: string,
+): Promise<{ ok: true } | { ok: false; copy: string }> {
+  const service = createServiceClient();
+  const minuteAgo = new Date(Date.now() - 60_000).toISOString();
+  const turns = await service
+    .from("usage_events")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .eq("kind", "assistant_turn")
+    .gte("occurred_at", minuteAgo);
+
+  if (turns.error) {
+    // A ledger that cannot be read must not silently disable the guard.
+    return { ok: false, copy: ASSISTANT_COPY.FAILED };
+  }
+  if ((turns.count ?? 0) >= ASSISTANT_RATE_LIMIT_PER_MINUTE) {
+    return { ok: false, copy: ASSISTANT_COPY.RATE_LIMITED };
+  }
+  return { ok: true };
+}
+
 /** 26.10/26.15 — the rate + spend guards, read from the usage ledger. */
 export async function checkAssistantLimits(
   userId: string,
 ): Promise<{ ok: true } | { ok: false; copy: string }> {
+  const rate = await checkAssistantRateLimit(userId);
+  if (!rate.ok) return rate;
+
   const service = createServiceClient();
-  const now = Date.now();
-  const minuteAgo = new Date(now - 60_000).toISOString();
   const monthStart = new Date(
-    Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), 1),
+    Date.UTC(
+      new Date().getUTCFullYear(),
+      new Date().getUTCMonth(),
+      1,
+    ),
   ).toISOString();
+  const tokens = await service
+    .from("usage_events")
+    .select("quantity")
+    .eq("user_id", userId)
+    .eq("kind", "assistant_tokens")
+    .gte("occurred_at", monthStart);
 
-  const [turns, tokens] = await Promise.all([
-    service
-      .from("usage_events")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", userId)
-      .eq("kind", "assistant_turn")
-      .gte("occurred_at", minuteAgo),
-    service
-      .from("usage_events")
-      .select("quantity")
-      .eq("user_id", userId)
-      .eq("kind", "assistant_tokens")
-      .gte("occurred_at", monthStart),
-  ]);
-
-  if (turns.error || tokens.error) {
-    // A ledger that cannot be read must not silently disable the guards.
+  if (tokens.error) {
     return { ok: false, copy: ASSISTANT_COPY.FAILED };
-  }
-
-  if ((turns.count ?? 0) >= ASSISTANT_RATE_LIMIT_PER_MINUTE) {
-    return { ok: false, copy: ASSISTANT_COPY.RATE_LIMITED };
   }
 
   const usedTokens = (tokens.data ?? []).reduce(

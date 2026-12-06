@@ -66,6 +66,7 @@ type OcrResponse = {
   pages?: number;
   characters?: number;
   alreadyIndexed?: boolean;
+  byokActive?: boolean;
 };
 
 export type PdfProbe = {
@@ -79,6 +80,7 @@ export type OcrPreviewResponse = {
   text: string;
   charCount: number;
   error?: string;
+  byokActive: boolean;
 };
 
 export type OcrPageFile = {
@@ -311,6 +313,7 @@ export function createFileToolsApi(deps: {
         configured: body.configured,
         text: typeof body.text === "string" ? body.text : "",
         charCount: typeof body.charCount === "number" ? body.charCount : 0,
+        byokActive: body.byokActive === true,
         ...(typeof body.error === "string" ? { error: body.error } : {}),
       };
     },

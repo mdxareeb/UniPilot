@@ -33,7 +33,14 @@ import {
   GeminiChatError,
   geminiChatStatus,
 } from "@/lib/ai/geminiChat";
-import { checkAssistantLimits, recordAssistantUsage } from "./assistant";
+import { AiKeyError, hasActiveAiKey } from "@/lib/ai/byok/credentials";
+import { ByokProviderError } from "@/lib/ai/byok/types";
+import { resolveChatProvider } from "@/lib/ai/providerRouter";
+import {
+  checkAssistantLimits,
+  checkAssistantRateLimit,
+  recordAssistantUsage,
+} from "./assistant";
 import {
   STUDY_CHAT_COPY,
   STUDY_CHAT_MESSAGE_MAX_LENGTH,
@@ -395,6 +402,27 @@ export type StudyChatTurnResult =
       sources: [];
     };
 
+function byokErrorCopy(error: ByokProviderError): string {
+  switch (error.code) {
+    case "rejected":
+      return "Your personal AI key was rejected. Update or disable it in Settings.";
+    case "rate_limited":
+      return "Your AI provider is rate-limiting this key. Try again later.";
+    case "unavailable":
+      return "Your AI provider is temporarily unavailable.";
+    case "blocked":
+      return "Your AI provider declined to process this content.";
+    case "timeout":
+    case "network":
+      return "Could not reach your AI provider. Try again.";
+    case "redirect":
+    case "invalid_response":
+      return "Your AI provider returned an unusable response.";
+    case "not_configured":
+      return "Your saved AI key is not available. Update it in Settings.";
+  }
+}
+
 /**
  * One Ask AI turn. The session must already belong to the caller; content is
  * validated here as well as at the route boundary.
@@ -415,7 +443,10 @@ export async function runStudyChatTurn(options: {
     return { status: "invalid", error: STUDY_CHAT_COPY.INVALID, sessionId };
   }
 
-  const limits = await checkAssistantLimits(userId);
+  const byokActive = await hasActiveAiKey(userId);
+  const limits = byokActive
+    ? await checkAssistantRateLimit(userId)
+    : await checkAssistantLimits(userId);
   if (!limits.ok) {
     return { status: "limited", error: limits.copy, sessionId };
   }
@@ -468,7 +499,7 @@ export async function runStudyChatTurn(options: {
 
   // No provider pair: answer honestly and never pay for a call. This is
   // checked before retrieval because the answer does not depend on sources.
-  if (!geminiChatStatus().configured) {
+  if (!byokActive && !geminiChatStatus().configured) {
     const assistantMessage = await insertMessage(service, sessionId, {
       role: "assistant",
       content: STUDY_CHAT_COPY.UNCONFIGURED,
@@ -514,9 +545,15 @@ export async function runStudyChatTurn(options: {
   }
 
   try {
-    const result = await chatWithGemini({
-      messages: buildChatMessages({ userContent: content, context: chunks }),
+    const provider = await resolveChatProvider(userId);
+    const messages = buildChatMessages({
+      userContent: content,
+      context: chunks,
     });
+    const result =
+      provider.kind === "byok"
+        ? await provider.adapter.chat(provider.config, { messages })
+        : await chatWithGemini({ messages });
     const text = result.text.trim();
     if (text === "") {
       throw new GeminiChatError(
@@ -534,7 +571,10 @@ export async function runStudyChatTurn(options: {
     });
     await recordAssistantUsage(userId, [
       {
-        kind: "assistant_tokens",
+        kind:
+          provider.kind === "byok"
+            ? "assistant_tokens_byok"
+            : "assistant_tokens",
         quantity: result.usage.promptTokens + result.usage.completionTokens,
       },
     ]);
@@ -550,9 +590,13 @@ export async function runStudyChatTurn(options: {
     };
   } catch (error) {
     const providerError =
-      error instanceof GeminiChatError
-        ? error
-        : new GeminiChatError("unavailable", STUDY_CHAT_COPY.FAILED, true);
+      error instanceof ByokProviderError
+        ? { message: byokErrorCopy(error), retryable: error.retryable }
+        : error instanceof AiKeyError
+          ? { message: error.message, retryable: error.status === 500 }
+          : error instanceof GeminiChatError
+            ? { message: error.message, retryable: error.retryable }
+            : { message: STUDY_CHAT_COPY.FAILED, retryable: true };
     const assistantMessage = await insertMessage(service, sessionId, {
       role: "assistant",
       content: providerError.message,

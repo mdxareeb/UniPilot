@@ -15,6 +15,7 @@ import { PDFDocument } from "pdf-lib";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { authenticateBearer, noStoreJson } from "@/lib/auth/apiAuth";
+import { hasActiveAiKey } from "@/lib/ai/byok/credentials";
 import type { Database } from "@/lib/supabase/database.types";
 import { MOBILE_TOOL_COPY } from "@/lib/data/mobileToolValues";
 import {
@@ -191,7 +192,10 @@ async function readJsonBody(
   };
 }
 
-function objectResponse(result: OcrRunResult): Response {
+function objectResponse(
+  result: OcrRunResult,
+  byokActive: boolean,
+): Response {
   if (result.status === "not_found") {
     return noStoreJson({ error: MOBILE_TOOL_COPY.INVALID_DOCUMENT }, 404);
   }
@@ -227,6 +231,7 @@ function objectResponse(result: OcrRunResult): Response {
       configured: false,
       status: "saved_not_searchable",
       error: result.error,
+      byokActive,
     });
   }
   return noStoreJson({
@@ -236,10 +241,14 @@ function objectResponse(result: OcrRunResult): Response {
     characters: result.characters,
     tokens: result.tokens,
     alreadyIndexed: result.alreadyIndexed,
+    byokActive,
   });
 }
 
-function transientResponse(result: TransientOcrResult): Response {
+function transientResponse(
+  result: TransientOcrResult,
+  byokActive: boolean,
+): Response {
   if (result.status === "limited") {
     return Response.json(
       { error: result.error },
@@ -273,6 +282,7 @@ function transientResponse(result: TransientOcrResult): Response {
       text: "",
       charCount: 0,
       error: result.error,
+      byokActive,
     });
   }
   return noStoreJson({
@@ -280,6 +290,7 @@ function transientResponse(result: TransientOcrResult): Response {
     text: result.text,
     charCount: result.charCount,
     pages: result.pages,
+    byokActive,
   });
 }
 
@@ -289,6 +300,10 @@ export function createOcrPost(
   return async function POST(request: Request): Promise<Response> {
     const auth = await dependencies.authenticate(request);
     if (!auth.ok) return auth.response;
+
+    // OCR deliberately stays on the built-in Gemini engine; this flag only
+    // lets the client show that honest notice when a BYOK key is active.
+    const byokActive = await hasActiveAiKey(auth.user.id).catch(() => false);
 
     const declared = Number(request.headers.get("content-length") ?? "0");
     if (Number.isFinite(declared) && declared > MAX_REQUEST_BYTES) {
@@ -320,7 +335,7 @@ export function createOcrPost(
           userId: auth.user.id,
           input: parsed.input as OcrImagesInput,
         });
-        return transientResponse(result);
+        return transientResponse(result, byokActive);
       }
 
       if (!UUID_PATTERN.test(documentId)) {
@@ -358,7 +373,7 @@ export function createOcrPost(
         documentId,
         input: parsed.input,
       });
-      return objectResponse(result);
+      return objectResponse(result, byokActive);
     } catch {
       return noStoreJson({ error: MOBILE_TOOL_COPY.OCR_FAILED }, 500);
     }

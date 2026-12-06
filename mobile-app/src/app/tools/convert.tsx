@@ -124,6 +124,7 @@ export default function ConvertScreen() {
     text: string;
     charCount: number;
     error: string | null;
+    byokActive: boolean;
   } | null>(null);
   const [ocrBusy, setOcrBusy] = useState(false);
   const [ocrAction, setOcrAction] = useState<"share" | "device" | null>(null);
@@ -192,6 +193,7 @@ export default function ConvertScreen() {
           text: "",
           charCount: 0,
           error: prepared.error ?? "That image couldn't be prepared.",
+          byokActive: false,
         });
         return;
       }
@@ -206,12 +208,14 @@ export default function ConvertScreen() {
         error: preview.configured
           ? null
           : preview.error ?? "AI OCR isn't configured on this server.",
+        byokActive: preview.byokActive,
       });
     } catch (caught) {
       setOcr({
         text: "",
         charCount: 0,
         error: messageOf(caught, "The image text couldn't be read."),
+        byokActive: false,
       });
     } finally {
       setOcrBusy(false);
@@ -953,6 +957,9 @@ export default function ConvertScreen() {
         ) : null}
         {ocr?.error !== undefined && ocr?.error !== null ? (
           <Notice tone="error">{ocr.error}</Notice>
+        ) : null}
+        {ocr?.byokActive ? (
+          <Notice>Document OCR uses UniPilot&apos;s built-in engine.</Notice>
         ) : null}
         {ocr !== null && ocr.text !== "" ? (
           <>
