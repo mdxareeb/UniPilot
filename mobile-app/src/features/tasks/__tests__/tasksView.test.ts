@@ -2,6 +2,7 @@ import { toTaskItem, type TaskRowInput } from "@/features/agenda/agenda";
 import {
   filterTasks,
   pendingLabel,
+  reviewPreview,
   subjectOptions,
 } from "../tasksView";
 
@@ -119,5 +120,15 @@ describe("pendingLabel", () => {
     expect(pendingLabel(0)).toBeNull();
     expect(pendingLabel(1)).toContain("1 item");
     expect(pendingLabel(3)).toContain("3 items");
+  });
+});
+
+describe("reviewPreview", () => {
+  it("shows only the top two until expanded", () => {
+    const all = ["a", "b", "c", "d"];
+    expect(reviewPreview(all, false)).toEqual(["a", "b"]);
+    expect(reviewPreview(all, true)).toEqual(all);
+    expect(reviewPreview(["a"], false)).toEqual(["a"]);
+    expect(reviewPreview([], false)).toEqual([]);
   });
 });

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { Check, ChevronRight, SquareCheck } from "lucide-react-native";
 
@@ -22,6 +22,7 @@ import { setTaskDone } from "@/features/tasks/actions";
 import {
   filterTasks,
   pendingLabel,
+  reviewPreview,
   subjectOptions,
   TASK_FILTERS,
   type TaskStatusFilter,
@@ -47,6 +48,12 @@ export default function TasksScreen() {
   const [detail, setDetail] = useState<TaskListItem | null>(null);
   const [doneOverrides, setDoneOverrides] = useState<Record<string, boolean>>({});
   const [actionError, setActionError] = useState<string | null>(null);
+  const [reviewExpanded, setReviewExpanded] = useState(false);
+
+  // Leaving the review filter collapses it again; re-entering starts at two.
+  useEffect(() => {
+    if (status !== "review") setReviewExpanded(false);
+  }, [status]);
 
   const tasks = useMemo(() => {
     if (rows === null) return null;
@@ -66,6 +73,8 @@ export default function TasksScreen() {
     () => (tasks === null ? null : filterTasks(tasks, status, subjectId)),
     [status, subjectId, tasks],
   );
+  const reviewItems = review.items ?? [];
+  const visibleReviewItems = reviewPreview(reviewItems, reviewExpanded);
 
   const toggle = useCallback(async (item: TaskListItem) => {
     const next = !item.done;
@@ -224,14 +233,28 @@ export default function TasksScreen() {
               />
             </View>
           ) : (
-            <ReviewCard
-              items={review.items ?? []}
-              onDecide={async (id, decision) => {
-                const outcome = await review.decide(id, decision);
-                if (decision === "confirm") await reload();
-                return outcome;
-              }}
-            />
+            <View style={{ gap: theme.spacing.sm }}>
+              <ReviewCard
+                items={visibleReviewItems}
+                onDecide={async (id, decision) => {
+                  const outcome = await review.decide(id, decision);
+                  if (decision === "confirm") await reload();
+                  return outcome;
+                }}
+              />
+              {reviewItems.length > 2 ? (
+                <AppButton
+                  label={
+                    reviewExpanded
+                      ? "Show less"
+                      : `Show more (${reviewItems.length - 2})`
+                  }
+                  variant="secondary"
+                  fullWidth
+                  onPress={() => setReviewExpanded((expanded) => !expanded)}
+                />
+              ) : null}
+            </View>
           )}
         </MotionEnter>
       ) : tasks === null ? (

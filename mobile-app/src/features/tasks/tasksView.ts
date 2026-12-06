@@ -12,6 +12,11 @@ export const TASK_FILTERS: readonly {
   { id: "completed", label: "Completed" },
 ];
 
+/** The collapsed review list shows two suggestions; expanding reveals the rest. */
+export function reviewPreview<T>(items: T[], expanded: boolean): T[] {
+  return expanded ? items : items.slice(0, 2);
+}
+
 export type SubjectOption = {
   id: string;
   name: string;
