@@ -22,11 +22,11 @@ import { setTaskDone } from "@/features/tasks/actions";
 import {
   filterTasks,
   pendingLabel,
-  reviewPreview,
   subjectOptions,
   TASK_FILTERS,
   type TaskStatusFilter,
 } from "@/features/tasks/tasksView";
+import { reviewPreview } from "@/features/whatsappGroups/reviewPreview";
 import { useReviewQueue } from "@/features/tasks/useReviewQueue";
 import { ReviewCard } from "@/features/whatsappGroups/ReviewCard";
 import { ReviewModePicker } from "@/features/whatsappGroups/ReviewModePicker";

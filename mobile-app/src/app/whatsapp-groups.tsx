@@ -16,6 +16,7 @@ import { PairingCodeCard } from "@/features/whatsappGroups/PairingCodeCard";
 import { PhoneLinkForm } from "@/features/whatsappGroups/PhoneLinkForm";
 import { ReviewCard } from "@/features/whatsappGroups/ReviewCard";
 import { ReviewModePicker } from "@/features/whatsappGroups/ReviewModePicker";
+import { reviewPreview } from "@/features/whatsappGroups/reviewPreview";
 import { effectiveView } from "@/features/whatsappGroups/stateView";
 import { useGroupSync } from "@/features/whatsappGroups/useGroupSync";
 import { MotionEnter } from "@/motion/MotionEnter";
@@ -37,9 +38,12 @@ export default function WhatsAppGroupsScreen() {
   const [disconnectBusy, setDisconnectBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [reviewExpanded, setReviewExpanded] = useState(false);
 
   const snapshot = sync.snapshot;
   const view = snapshot === null ? null : effectiveView(snapshot);
+  const reviewItems = snapshot?.review ?? [];
+  const visibleReview = reviewPreview(reviewItems, reviewExpanded);
 
   const stateTone: StatusTone =
     snapshot?.state === "connected"
@@ -240,7 +244,7 @@ export default function WhatsAppGroupsScreen() {
             </MotionEnter>
           ) : null}
 
-          {view.showReview && (snapshot.review.length > 0 || view.showGroups) ? (
+          {view.showReview && (reviewItems.length > 0 || view.showGroups) ? (
             <MotionEnter index={4}>
               <AppText
                 variant="caps"
@@ -249,7 +253,21 @@ export default function WhatsAppGroupsScreen() {
               >
                 Needs your review
               </AppText>
-              <ReviewCard items={snapshot.review} onDecide={sync.decide} />
+              <View style={{ gap: theme.spacing.sm }}>
+                <ReviewCard items={visibleReview} onDecide={sync.decide} />
+                {reviewItems.length > 2 ? (
+                  <AppButton
+                    label={
+                      reviewExpanded
+                        ? "Show less"
+                        : `Show more (${reviewItems.length - 2})`
+                    }
+                    variant="secondary"
+                    fullWidth
+                    onPress={() => setReviewExpanded((expanded) => !expanded)}
+                  />
+                ) : null}
+              </View>
             </MotionEnter>
           ) : null}
 
