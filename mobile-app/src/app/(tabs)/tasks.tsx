@@ -28,6 +28,7 @@ import {
 } from "@/features/tasks/tasksView";
 import { useReviewQueue } from "@/features/tasks/useReviewQueue";
 import { ReviewCard } from "@/features/whatsappGroups/ReviewCard";
+import { ReviewModePicker } from "@/features/whatsappGroups/ReviewModePicker";
 import { confirmFeedback } from "@/lib/haptics";
 import { MotionEnter } from "@/motion/MotionEnter";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -203,7 +204,15 @@ export default function TasksScreen() {
       {actionError !== null ? <Notice tone="error">{actionError}</Notice> : null}
 
       {status === "review" ? (
-        <MotionEnter index={3}>
+        <MotionEnter index={3} style={{ gap: theme.spacing.md }}>
+          {review.reviewMode !== null ? (
+            <Card padding={theme.spacing.lg}>
+              <ReviewModePicker
+                mode={review.reviewMode}
+                onChange={review.setReviewMode}
+              />
+            </Card>
+          ) : null}
           {review.error !== null ? (
             <View style={{ gap: theme.spacing.sm }}>
               <Notice tone="error">{review.error}</Notice>
