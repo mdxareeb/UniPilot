@@ -160,13 +160,27 @@ export function parseGroupMessage(
   text = text.trim().slice(0, MAX_TEXT_LENGTH);
   if (!text && !media) return null;
 
-  const participantJid =
-    (msg.key as { participant?: string | null } | undefined)?.participant ??
-    (msg as { participant?: string | null }).participant ??
-    null;
-  const directoryName = participantJid
-    ? (senderNames?.get(participantJid) ?? "").trim().slice(0, 100)
-    : "";
+  // WhatsApp can address the same member by LID or phone JID, and a group's
+  // addressing mode may differ from the metadata's `id` format. Check the
+  // primary key and its alternate before giving up on the directory.
+  const key = msg.key as
+    | { participant?: string | null; participantAlt?: string | null }
+    | undefined;
+  const candidates = [
+    key?.participant,
+    key?.participantAlt,
+    (msg as { participant?: string | null }).participant,
+    (msg as { participantAlt?: string | null }).participantAlt,
+  ].filter((jid): jid is string => typeof jid === "string" && jid !== "");
+  const participantJid = candidates[0] ?? null;
+  let directoryName = "";
+  for (const candidate of candidates) {
+    const name = (senderNames?.get(candidate) ?? "").trim();
+    if (name !== "") {
+      directoryName = name.slice(0, 100);
+      break;
+    }
+  }
   const senderName =
     (msg.pushName ?? "").trim().slice(0, 100) || directoryName || "Unknown member";
 

@@ -57,7 +57,14 @@ export function buildSenderDirectory(
     for (const participant of meta.participants ?? []) {
       const name = participantName(participant);
       if (name === null) continue;
-      for (const participantJid of [participant.id, participant.lid]) {
+      // WhatsApp 7.x addresses members by LID or phone JID depending on the
+      // group; metadata can carry both plus a separate phoneNumber. Index all
+      // of them so a history message resolves whichever id its key uses.
+      for (const participantJid of [
+        participant.id,
+        participant.lid,
+        participant.phoneNumber,
+      ]) {
         if (typeof participantJid === "string" && participantJid !== "") {
           names.set(participantJid, name);
         }

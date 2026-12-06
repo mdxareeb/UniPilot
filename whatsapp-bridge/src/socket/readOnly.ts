@@ -55,10 +55,12 @@ export interface RawSocketLike {
 }
 
 export interface GroupParticipantInfo {
-  /** Phone JID (`...@s.whatsapp.net`) when WhatsApp exposes it. */
+  /** ID in either LID or phone-JID format (WhatsApp's preferred id). */
   id?: string;
   /** LID (`...@lid`) for accounts WhatsApp addresses by LID. */
   lid?: string;
+  /** Phone JID (`...@s.whatsapp.net`) when WhatsApp exposes it separately. */
+  phoneNumber?: string;
   /** The contact's saved name, when the account has one. */
   name?: string;
   /** The sender's own push name, when the saved name is absent. */

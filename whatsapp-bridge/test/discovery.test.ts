@@ -95,6 +95,11 @@ describe("group discovery", () => {
         subject: "CS301",
         participants: [
           { id: "111@s.whatsapp.net", lid: "222@lid", name: "Alice Smith" },
+          {
+            id: "666@lid",
+            phoneNumber: "777@s.whatsapp.net",
+            notify: "Carol",
+          },
           { id: "333@s.whatsapp.net", notify: "Bob" },
           { id: "444@s.whatsapp.net", verifiedName: "Prof Rao" },
           { id: "555@s.whatsapp.net" },
@@ -106,6 +111,12 @@ describe("group discovery", () => {
     const names = discovery.directory.get("1@g.us")!;
     assert.equal(names.get("111@s.whatsapp.net"), "Alice Smith");
     assert.equal(names.get("222@lid"), "Alice Smith");
+    assert.equal(names.get("666@lid"), "Carol");
+    assert.equal(
+      names.get("777@s.whatsapp.net"),
+      "Carol",
+      "phoneNumber is indexed even when id is a LID",
+    );
     assert.equal(names.get("333@s.whatsapp.net"), "Bob");
     assert.equal(names.get("444@s.whatsapp.net"), "Prof Rao");
     assert.equal(names.has("555@s.whatsapp.net"), false);

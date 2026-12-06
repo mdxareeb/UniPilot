@@ -136,6 +136,29 @@ describe("parseGroupMessage", () => {
     assert.equal(push.senderName, "Bob");
   });
 
+  it("resolves the alternate key when the group addresses by the other id", () => {
+    const viaAlt = parseGroupMessage(
+      textMessage("History row", {
+        pushName: null,
+        participant: "999@lid",
+        participantAlt: "777@s.whatsapp.net",
+      }),
+      new Map([["777@s.whatsapp.net", "Carol D"]]),
+    )!;
+    assert.equal(viaAlt.senderName, "Carol D");
+    assert.equal(viaAlt.participantJid, "999@lid");
+
+    const viaPrimary = parseGroupMessage(
+      textMessage("History row", {
+        pushName: null,
+        participant: "888@s.whatsapp.net",
+        participantAlt: "666@lid",
+      }),
+      new Map([["666@lid", "Dan E"]]),
+    )!;
+    assert.equal(viaPrimary.senderName, "Dan E");
+  });
+
   it("rejects DMs, broadcasts and newsletters", () => {
     for (const jid of ["1555@s.whatsapp.net", "status@broadcast", "1@newsletter"]) {
       assert.equal(parseGroupMessage(textMessage("hello there", { jid })), null, jid);

@@ -18,6 +18,7 @@ export function textMessage(
     jid?: string;
     pushName?: string | null;
     participant?: string | null;
+    participantAlt?: string | null;
     ts?: number | null | { toNumber(): number };
     extended?: boolean;
   } = {},
@@ -32,6 +33,9 @@ export function textMessage(
       id: overrides.id ?? "MSG-1",
       fromMe: false,
       ...(overrides.participant ? { participant: overrides.participant } : {}),
+      ...(overrides.participantAlt
+        ? { participantAlt: overrides.participantAlt }
+        : {}),
     },
     pushName: overrides.pushName === undefined ? "Prof Rao" : (overrides.pushName ?? undefined),
     messageTimestamp: (overrides.ts === undefined ? T0 : overrides.ts) as never,
