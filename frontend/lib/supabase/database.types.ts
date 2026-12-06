@@ -1628,6 +1628,45 @@ export type Database = {
         }
         Relationships: []
       }
+      user_ai_credentials: {
+        Row: {
+          created_at: string
+          custom_base_url: string | null
+          custom_model: string | null
+          encrypted_api_key: string
+          is_enabled: boolean
+          key_hint: string
+          provider: string
+          updated_at: string
+          user_id: string
+          validated_at: string | null
+        }
+        Insert: {
+          created_at?: string
+          custom_base_url?: string | null
+          custom_model?: string | null
+          encrypted_api_key: string
+          is_enabled?: boolean
+          key_hint: string
+          provider: string
+          updated_at?: string
+          user_id: string
+          validated_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          custom_base_url?: string | null
+          custom_model?: string | null
+          encrypted_api_key?: string
+          is_enabled?: boolean
+          key_hint?: string
+          provider?: string
+          updated_at?: string
+          user_id?: string
+          validated_at?: string | null
+        }
+        Relationships: []
+      }
       whatsapp_auth_keys: {
         Row: {
           key_id: string
